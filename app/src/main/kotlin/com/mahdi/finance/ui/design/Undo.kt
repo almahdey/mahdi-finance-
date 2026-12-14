@@ -87,7 +87,7 @@ fun UndoHost(bus: UndoBus, modifier: Modifier = Modifier) {
                 TextAction(s.action, {
                     bus.dismiss()
                     s.run?.invoke()
-                })
+                }, Modifier.testTag("undo_action"))
             }
         }
     }

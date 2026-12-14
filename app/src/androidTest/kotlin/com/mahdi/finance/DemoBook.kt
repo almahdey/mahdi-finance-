@@ -30,7 +30,7 @@ object DemoBook {
         val rnd = Random(7)
         val start = YearMonth.from(today).minusMonths(5).atDay(1)
         fun d(x: LocalDate) = x.toString()
-        fun code(c: String) = db.accounts().allNow().first { it.code == c }.id
+        suspend fun code(c: String) = db.accounts().allNow().first { it.code == c }.id
 
         val cash = db.accounts().allNow().first { it.code.startsWith("1110-") }.id
         s.renameAccount(cash, "Cash", "نقد")

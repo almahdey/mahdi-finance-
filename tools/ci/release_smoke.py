@@ -3,8 +3,9 @@
 
 Instrumented tests run against the debug build; this drives the real release APK through
 UI Automator so that anything R8 removed or renamed shows up as a crash or a missing screen:
-first-run setup (Argon2id PIN KDF, Keystore, SQLCipher, Room, seed) -> Home -> More ->
-Backup -> generated passphrase saved (native Argon2id 256 MiB, slot JSON).
+first-run setup without a PIN (Keystore-wrapped key, SQLCipher, Room, seed) -> Home -> the four
+destinations -> app lock turned on (Argon2id PIN wrap) -> Backup -> generated passphrase saved
+(native Argon2id 256 MiB, slot JSON). Compose test tags are exposed as resource ids.
 
 Usage: release_smoke.py <release.apk>      Exit status 0 only if every step was observed.
 """
@@ -68,6 +69,25 @@ def find(text, exact=True):
     return None
 
 
+def find_id(tag):
+    for n in nodes():
+        if n.get("resource-id") == tag:
+            return n
+    return None
+
+
+def wait_id(tag, timeout):
+    end = time.time() + timeout
+    while time.time() < end:
+        n = find_id(tag)
+        if n is not None:
+            return n
+        if crash_log():
+            fail(f"crash while waiting for #{tag}")
+        time.sleep(2)
+    fail(f"#{tag} did not appear within {timeout}s; on screen: {visible_texts()[:40]}")
+
+
 def visible_texts():
     return [t for t in ((n.get("text") or n.get("content-desc") or "").strip() for n in nodes()) if t]
 
@@ -100,16 +120,20 @@ def scroll_until(text, tries=8):
     return wait(text, 10)
 
 
+def scroll_until_id(tag, tries=8):
+    w, h = screen()
+    for _ in range(tries):
+        n = find_id(tag)
+        if n is not None:
+            return n
+        adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 4), "400")
+        time.sleep(1.2)
+    return wait_id(tag, 10)
+
+
 def tap(n):
     x, y = center(n)
     adb("shell", "input", "tap", str(x), str(y))
-
-
-def pin(digit):
-    key = wait(digit, 30)
-    for _ in range(6):
-        tap(key)
-        time.sleep(0.3)
 
 
 def main():
@@ -138,16 +162,32 @@ def main():
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
     print("step: launched")
 
-    tap(wait("Next", 60))
-    pin("1")
-    time.sleep(1.5)
-    pin("1")
-    wait("Net worth", 180)
-    print("step: setup complete, Home shown (PIN KDF, Keystore, SQLCipher, Room, seed)")
+    tap(wait_id("setup_start", 60))
+    wait_id("available", 180)
+    print("step: setup complete without a PIN, Home shown (Keystore key, SQLCipher, Room, seed)")
 
-    tap(wait("More", 30))
-    wait("Money", 30)
-    tap(scroll_until("Backup & restore"))
+    for tab, screen_id in (("nav_plan", "planning"), ("nav_activity", "activity"), ("nav_wealth", "wealth"), ("nav_home", "available")):
+        tap(wait_id(tab, 30))
+        wait_id(screen_id, 30)
+    print("step: Planning, Activity, Wealth and Home shown")
+
+    tap(wait_id("open_more", 30))
+    wait_id("more", 30)
+    tap(scroll_until_id("more_security"))
+    tap(wait_id("sw_lock", 30))
+    wait_id("pin_flow", 30)
+    for _ in range(2):
+        key = wait_id("pin_1", 30)
+        for _ in range(6):
+            tap(key)
+            time.sleep(0.3)
+        time.sleep(1.5)
+    wait_id("change_pin", 120)
+    print("step: app lock turned on (Argon2id PIN wrap)")
+    adb("shell", "input", "keyevent", "4")  # back to More
+    wait_id("more", 30)
+
+    tap(scroll_until_id("more_backup"))
     tap(wait("Set up passphrase", 30))
     wait("Generated (recommended)", 30)
     words = []

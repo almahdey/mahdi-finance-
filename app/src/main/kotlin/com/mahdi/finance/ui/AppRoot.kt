@@ -44,6 +44,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -74,6 +77,7 @@ import javax.crypto.Cipher
 
 const val PIN_LENGTH = 6
 
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun AppRoot(session: SessionManager, prefs: Prefs, activity: FragmentActivity) {
     val state by session.state.collectAsState()
@@ -81,7 +85,8 @@ fun AppRoot(session: SessionManager, prefs: Prefs, activity: FragmentActivity) {
     val arabicDigits by prefs.arabicDigits.collectAsState()
     Fmt.arabicLayout = LocalLayoutDirection.current == LayoutDirection.Rtl
     Fmt.arabicDigits = arabicDigits
-    Surface(Modifier.fillMaxSize(), color = Mf.bg) {
+    // Test tags double as resource ids, so UI Automator can drive the release build (R8).
+    Surface(Modifier.fillMaxSize().semantics { testTagsAsResourceId = true }, color = Mf.bg) {
         when (state) {
             LockState.NEEDS_SETUP -> SetupScreen(session, prefs, activity)
             // With the app lock off the book opens straight away (the database stays encrypted).

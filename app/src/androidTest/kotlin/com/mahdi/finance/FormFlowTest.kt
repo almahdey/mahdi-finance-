@@ -2,22 +2,21 @@ package com.mahdi.finance
 
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
-import androidx.compose.ui.test.hasAnyAncestor
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.printToString
 import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mahdi.finance.ledger.ChartOfAccounts.Template
@@ -30,9 +29,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The entry forms driven through the UI: Quick Add → form → pickers → Save, for income, expense
- * and transfer. The posted result is then read back from the ledger: the balances move by
- * exactly the amounts typed, and the trial balance stays zero.
+ * Recording through the UI as a person does it: Quick Add (amount on the keypad, one category
+ * tile, the account, save) for income, expense and transfer; then the expense is edited through
+ * its detail sheet and the full form, deleted, and brought back with Undo. After every step the
+ * ledger is read back: balances move by exactly the amounts typed and the trial balance stays zero.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -42,14 +42,8 @@ class FormFlowTest {
 
     private fun app() = rule.activity.application as MahdiApp
 
-    private fun waitFor(text: String, timeoutMs: Long = 120_000) =
-        rule.waitUntilAtLeastOneExists(hasText(text), timeoutMs)
-
-    private fun enterPin(d: String) = repeat(6) { rule.onNodeWithText(d).performClick() }
-
-    /** A node whose only text is [label]: a Quick Add tile, not a card that also mentions it. */
-    private fun exactly(label: String) = SemanticsMatcher("text is exactly '$label'") {
-        it.config.getOrNull(SemanticsProperties.Text)?.map { t -> t.text } == listOf(label)
+    private fun tagStarts(prefix: String) = SemanticsMatcher("test tag starts with '$prefix'") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(prefix) == true
     }
 
     @After
@@ -57,48 +51,16 @@ class FormFlowTest {
         rule.runOnUiThread { app().session.lock() }
     }
 
-    private fun unlock() {
-        when (app().session.state.value) {
-            LockState.NEEDS_SETUP -> {
-                waitFor("Next")
-                rule.onNodeWithText("Next").performClick()
-                enterPin("1")
-                enterPin("1")
-            }
-            LockState.LOCKED -> enterPin("1")
-            LockState.UNLOCKED -> Unit
-        }
-        waitFor("Net worth")
-    }
-
-    private fun balance(name: String): Long = runBlocking {
-        val db = app().session.requireDb()
-        val all = db.accounts().allNow()
-        val id = (all.firstOrNull { it.nameEn == name } ?: error("no account '$name'; accounts: ${all.map { it.nameEn }}")).id
-        db.ledger().balancesNow().firstOrNull { it.accountId == id }?.amount ?: 0L
-    }
-
-    private fun openForm(tile: String) = step("open the $tile form") {
-        rule.waitForIdle()
-        rule.onAllNodesWithText("Add").onFirst().performClick()
-        rule.waitUntilAtLeastOneExists(exactly(tile) and hasClickAction(), 10_000)
-        rule.onNode(exactly(tile) and hasClickAction()).performClick()
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("Amount (IQD)", substring = true), 10_000)
-    }
-
-    private fun typeAmount(text: String) = step("type $text") {
-        rule.onNode(hasSetTextAction() and hasText("Amount (IQD)", substring = true)).performTextInput(text)
-        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText(text), 5_000)
-    }
-
-    /** Every window (screen, dialogs, sheets) and the ledger balances, for a failure message. */
+    /** Every window and the ledger balances, for a failure message. */
     private fun dump(): String {
         val screen = runCatching { rule.onAllNodes(isRoot()).printToString(maxDepth = Int.MAX_VALUE) }.getOrElse { "(no tree: $it)" }
-        val ledger = runBlocking {
-            val db = app().session.requireDb()
-            val names = db.accounts().allNow().associate { it.id to it.nameEn }
-            db.ledger().balancesNow().joinToString("\n") { "${names[it.accountId]}: ${it.amount}" }
-        }
+        val ledger = runCatching {
+            runBlocking {
+                val db = app().session.requireDb()
+                val names = db.accounts().allNow().associate { it.id to it.nameEn }
+                db.ledger().balancesNow().joinToString("\n") { "${names[it.accountId]}: ${it.amount}" }
+            }
+        }.getOrElse { "(locked)" }
         return "Balances:\n$ledger\nScreen:\n$screen"
     }
 
@@ -110,74 +72,133 @@ class FormFlowTest {
         }
     }
 
-    private fun pick(field: String, item: String) = step("pick '$item' in '$field'") {
-        rule.onAllNodesWithText(field).onFirst().performClick()
-        val choice = hasText(item) and hasAnyAncestor(isDialog())
-        rule.waitUntilAtLeastOneExists(choice, 5_000)
-        rule.onNode(choice).performClick()
-        rule.waitUntil(5_000) { rule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
-        rule.waitUntilAtLeastOneExists(hasText(item) and !hasAnyAncestor(isDialog()), 5_000) // the field shows it
+    private fun waitTag(tag: String, timeoutMs: Long = 15_000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), timeoutMs)
+
+    private fun tap(tag: String) {
+        waitTag(tag)
+        rule.waitForIdle()
+        val n = rule.onNodeWithTag(tag)
+        runCatching { n.performScrollTo() }
+        n.performClick()
     }
 
-    /**
-     * Taps Save once the keyboard is down: a tap while the keyboard slides back in (focus returns
-     * to the amount field after a picker closes) can land on a moving layout. A tap is repeated
-     * only while nothing was posted and the form is still open, so nothing can post twice.
-     */
-    private fun save(what: String, expect: () -> Boolean) = step("save $what") {
-        for (attempt in 1..3) {
-            closeSoftKeyboard()
-            rule.waitForIdle()
-            rule.onNodeWithText("Save").performScrollTo().performClick()
-            val posted = runCatching { rule.waitUntil(8_000) { expect() } }.isSuccess
-            if (posted) break
-            check(attempt < 3) { "nothing posted after 3 taps" }
-            check(rule.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()) { "form closed without posting" }
+    private fun open() {
+        val session = app().session
+        when (session.state.value) {
+            LockState.NEEDS_SETUP -> tap("setup_start")
+            LockState.LOCKED -> if (session.vault.isLockEnabled) repeat(6) { tap("pin_1") }
+            LockState.UNLOCKED -> Unit
         }
-        waitFor("Net worth", 15_000) // the form closed
+        waitTag("available", 120_000)
+    }
+
+    private fun balance(id: Long): Long = runBlocking {
+        app().session.requireDb().ledger().balancesNow().firstOrNull { it.accountId == id }?.amount ?: 0L
     }
 
     private fun trialBalance() = DbState.of(app().session).getLong("trial_balance")
 
-    @Test
-    fun incomeExpenseAndTransferThroughTheForms() {
-        unlock()
-        val cash = "Cash on Hand — IQD"
-        val db = app().session.requireDb()
-        val expenseName = runBlocking {
-            db.accounts().allNow().first { it.type == "EXPENSE" && !it.isPlaceholder && !it.archived && it.code !in setOf("5910", "5930", "5940", "5950") }.nameEn
+    private fun keypad(digits: String) = digits.forEach { tap("key_$it") }
+
+    private fun pickAccount(chip: String, id: Long) {
+        tap(chip)
+        tap("pick_account_$id")
+        rule.waitUntil(5_000) { rule.onAllNodes(hasTestTag("pick_account_$id")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** Saves once; a tap is repeated only while nothing posted and Quick Add is still open. */
+    private fun saveQuick(what: String, expect: () -> Boolean) = step("save $what") {
+        for (attempt in 1..3) {
+            tap("qa_save")
+            if (runCatching { rule.waitUntil(8_000) { expect() } }.isSuccess) break
+            check(attempt < 3) { "nothing posted after 3 taps" }
+            check(rule.onAllNodes(hasTestTag("quick_add")).fetchSemanticsNodes().isNotEmpty()) { "Quick Add closed without posting" }
         }
-        // A user account is named "<template> — <label>"; take the stored name as the UI shows it.
+        rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("quick_add")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    private fun quick(mode: String, amount: String) {
+        tap("nav_add")
+        waitTag("quick_add")
+        tap("qa_mode_$mode")
+        keypad(amount)
+    }
+
+    /** The first category tile shown (recents first), as a person would tap it. */
+    private fun firstCategory() {
+        waitTag("qa_categories")
+        rule.onAllNodes(tagStarts("qa_cat_")).onFirst().performScrollTo().performClick()
+    }
+
+    private fun row(amount: String) = hasTestTag("txn_row") and hasText(amount, substring = true)
+
+    @Test
+    fun quickAddEditDeleteAndUndo() {
+        open()
+        val db = app().session.requireDb()
+        val cash = runBlocking { db.accounts().allNow().first { it.subtype == "CASH" && it.currencyCode == "IQD" && !it.archived }.id }
         val bank = runBlocking {
             val label = "Form Test Bank"
-            val existing = db.accounts().allNow().firstOrNull { it.nameEn.endsWith(" — $label") }
-            existing?.nameEn ?: run {
-                val id = app().session.ledger().createAccount(Template.BANK, label, "IQD", 0, null)
-                db.accounts().allNow().first { it.id == id }.nameEn
+            db.accounts().allNow().firstOrNull { it.nameEn.endsWith(" — $label") }?.id
+                ?: app().session.ledger().createAccount(Template.BANK, label, "IQD", 0, null)
+        }
+        val cash0 = balance(cash)
+        val bank0 = balance(bank)
+
+        step("income through Quick Add") {
+            quick("income", "250000")
+            firstCategory()
+            pickAccount("qa_account", cash)
+        }
+        saveQuick("income") { balance(cash) == cash0 + 250_000 }
+
+        step("expense through Quick Add") {
+            quick("expense", "40000")
+            firstCategory()
+            pickAccount("qa_account", cash)
+        }
+        saveQuick("expense") { balance(cash) == cash0 + 210_000 }
+
+        step("transfer through Quick Add") {
+            quick("transfer", "10000")
+            pickAccount("qa_account", cash)
+            pickAccount("qa_account2", bank)
+        }
+        saveQuick("transfer") { balance(bank) == bank0 + 10_000 }
+        assertEquals(cash0 + 200_000, balance(cash))
+        assertEquals(0L, trialBalance())
+
+        // Edit the expense: Activity → detail → Edit → the full form → Save.
+        step("edit the expense") {
+            tap("nav_activity")
+            rule.waitUntilAtLeastOneExists(row("40,000"), 15_000)
+            rule.onNode(row("40,000")).performScrollTo().performClick()
+            tap("detail_edit")
+            val field = hasSetTextAction() and hasText("(IQD)", substring = true)
+            rule.waitUntilAtLeastOneExists(field, 15_000)
+            rule.onAllNodes(field).onFirst().performTextReplacement("45000")
+            for (attempt in 1..3) {
+                closeSoftKeyboard()
+                rule.waitForIdle()
+                rule.onNodeWithText("Save").performScrollTo().performClick()
+                if (runCatching { rule.waitUntil(8_000) { balance(cash) == cash0 + 195_000 } }.isSuccess) break
+                check(attempt < 3) { "edit not posted after 3 taps" }
             }
+            waitTag("activity")
         }
 
-        val cash0 = balance(cash)
-        openForm("Income")
-        typeAmount("250000")
-        pick("Category", "Business and Freelance Income")
-        pick("Received into", cash)
-        save("income") { balance(cash) == cash0 + 250_000 }
+        // Delete it (asked once), then Undo brings the same transaction back.
+        step("delete and undo") {
+            rule.waitUntilAtLeastOneExists(row("45,000"), 15_000)
+            rule.onNode(row("45,000")).performScrollTo().performClick()
+            tap("detail_delete")
+            tap("delete_yes")
+            rule.waitUntil(10_000) { balance(cash) == cash0 + 240_000 }
+            tap("undo_action")
+            rule.waitUntil(10_000) { balance(cash) == cash0 + 195_000 }
+        }
 
-        openForm("Expense")
-        typeAmount("40000")
-        pick("Category", expenseName)
-        pick("Paid from", cash)
-        save("expense") { balance(cash) == cash0 + 210_000 }
-
-        val bank0 = balance(bank)
-        openForm("Transfer")
-        typeAmount("10000")
-        pick("From account", cash)
-        pick("To account", bank)
-        save("transfer") { balance(bank) == bank0 + 10_000 }
-
-        assertEquals(cash0 + 200_000, balance(cash))
+        assertEquals(bank0 + 10_000, balance(bank))
         assertEquals(0L, trialBalance())
     }
 }

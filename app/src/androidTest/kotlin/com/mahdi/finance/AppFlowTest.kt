@@ -2,27 +2,28 @@ package com.mahdi.finance
 
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasScrollAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onAllNodesWithText
-import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.printToString
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.printToString
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mahdi.finance.security.LockState
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * End-to-end on a device: first-run setup (PIN → Argon2id → Keystore → SQLCipher → seed),
- * Home, navigation, lock (database closed) and unlock with the PIN.
+ * End to end on a device: first run without a PIN (device-bound key → SQLCipher → seed), the
+ * four destinations, the app lock turned on (Argon2id PIN wrap), locked and unlocked with the
+ * PIN, and turned off again, after which the book reopens without asking.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -32,25 +33,38 @@ class AppFlowTest {
 
     private fun app() = rule.activity.application as MahdiApp
 
-    private fun waitFor(text: String, timeoutMs: Long = 120_000) =
-        rule.waitUntilAtLeastOneExists(hasText(text), timeoutMs)
+    private fun screen() = runCatching { rule.onRoot(useUnmergedTree = true).printToString() }.getOrElse { "(no tree: $it)" }
 
-    private fun enterPin(d: String) = repeat(6) { rule.onNodeWithText(d).performClick() }
+    private fun waitTag(tag: String, timeoutMs: Long = 20_000) = try {
+        rule.waitUntilAtLeastOneExists(hasTestTag(tag), timeoutMs)
+    } catch (e: ComposeTimeoutException) {
+        throw AssertionError("'$tag' not shown. Screen:\n" + screen(), e)
+    }
 
-    /** Taps [item] until [expect] shows (a tap during a screen transition can be lost). */
-    private fun open(item: String, expect: String) {
+    private fun tap(tag: String) {
+        waitTag(tag)
+        rule.waitForIdle()
+        val n = rule.onNodeWithTag(tag)
+        runCatching { n.performScrollTo() }
+        n.performClick()
+    }
+
+    /** Taps [tag] until [expect] shows (a tap during a screen transition can be lost). */
+    private fun open(tag: String, expect: String) {
         repeat(3) { attempt ->
-            rule.waitForIdle()
-            rule.onAllNodesWithText(item).onFirst().performClick()
+            tap(tag)
             try {
-                waitFor(expect, 15_000)
+                rule.waitUntilAtLeastOneExists(hasTestTag(expect), 15_000)
                 return
             } catch (e: ComposeTimeoutException) {
-                if (attempt == 2) {
-                    throw AssertionError("'$expect' not shown after tapping '$item'. Screen:\n" + rule.onRoot(useUnmergedTree = true).printToString(), e)
-                }
+                if (attempt == 2) throw AssertionError("'$expect' not shown after tapping '$tag'. Screen:\n" + screen(), e)
             }
         }
+    }
+
+    private fun pin(d: Char) = repeat(6) {
+        rule.waitForIdle()
+        rule.onNodeWithTag("pin_$d").performClick()
     }
 
     @After
@@ -59,31 +73,58 @@ class AppFlowTest {
     }
 
     @Test
-    fun setupNavigateLockAndUnlock() {
-        if (app().session.state.value == LockState.NEEDS_SETUP) {
-            waitFor("Next")
-            rule.onNodeWithText("Next").performClick()
-            enterPin("1")
-            enterPin("1")
-        } else if (app().session.state.value == LockState.LOCKED) {
-            enterPin("1")
+    fun setupNavigateAndOptionalLock() {
+        val session = app().session
+        when (session.state.value) {
+            LockState.NEEDS_SETUP -> tap("setup_start")
+            LockState.LOCKED -> if (session.vault.isLockEnabled) pin('1')
+            LockState.UNLOCKED -> Unit
         }
-        waitFor("Net worth")
-        assertEquals(LockState.UNLOCKED, app().session.state.value)
+        waitTag("available", 120_000)
+        assertEquals(LockState.UNLOCKED, session.state.value)
+        assertFalse("the app lock is off by default", session.vault.isLockEnabled)
 
-        open("More", "Money") // a group title that only the More screen shows
-        open("Accounts", "Cash on Hand — IQD")
-        rule.waitForIdle()
+        open("nav_plan", "planning")
+        open("nav_activity", "activity")
+        open("nav_wealth", "wealth")
+        open("nav_home", "available")
+
+        open("open_more", "more")
+        tap("more_accounts")
+        try {
+            rule.waitUntilAtLeastOneExists(hasText("Cash on Hand", substring = true), 15_000)
+        } catch (e: ComposeTimeoutException) {
+            throw AssertionError("accounts list not shown. Screen:\n" + screen(), e)
+        }
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
+        waitTag("more")
 
-        waitFor("Money", 10_000)
-        rule.waitForIdle()
-        rule.onNode(hasScrollAction()).performScrollToNode(hasText("Lock now"))
-        rule.onNodeWithText("Lock now").performClick()
-        rule.waitUntil(10_000) { app().session.state.value == LockState.LOCKED }
+        // Turn the lock on: new PIN, then confirm.
+        open("more_security", "security")
+        open("sw_lock", "pin_flow")
+        pin('1')
+        pin('1')
+        rule.waitUntil(60_000) { session.vault.isLockEnabled }
+        waitTag("change_pin")
 
-        enterPin("1")
-        waitFor("Net worth")
-        assertEquals(LockState.UNLOCKED, app().session.state.value)
+        // Locked: the PIN is asked for and opens the book.
+        rule.runOnUiThread { session.lock() }
+        waitTag("lock", 20_000)
+        pin('1')
+        rule.waitUntil(60_000) { session.state.value == LockState.UNLOCKED }
+        waitTag("available")
+
+        // Turn it off again with the current PIN.
+        open("open_more", "more")
+        open("more_security", "security")
+        open("sw_lock", "pin_flow")
+        pin('1')
+        rule.waitUntil(60_000) { !session.vault.isLockEnabled }
+
+        // Off: locking (as the timeout would) reopens the book straight away, no PIN.
+        rule.runOnUiThread { session.lock() }
+        rule.waitUntil(60_000) { session.state.value == LockState.UNLOCKED }
+        waitTag("available")
+        assertTrue(session.isUnlocked)
     }
 }

@@ -16,10 +16,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.CalendarMonth
-import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -43,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -52,8 +49,11 @@ import com.mahdi.finance.data.db.AccountEntity
 import com.mahdi.finance.money.CurrencyUnit
 import com.mahdi.finance.ui.Fmt
 import com.mahdi.finance.ui.main.LedgerUi
+import com.mahdi.finance.ui.design.Ic
+import com.mahdi.finance.ui.design.glass
 import com.mahdi.finance.ui.theme.AmountStyle
 import com.mahdi.finance.ui.theme.Mf
+import com.mahdi.finance.ui.theme.MfType
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
@@ -61,25 +61,33 @@ import java.time.ZoneOffset
 @Composable
 fun isArabic(): Boolean = Fmt.arabicLayout
 
+/** Page header for secondary screens: no bar, the title on the page itself, a round back control. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MfTopBar(title: String, onBack: (() -> Unit)?, actions: @Composable () -> Unit = {}) {
     TopAppBar(
-        title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        title = { Text(title, style = MfType.heading, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         navigationIcon = {
             if (onBack != null) {
-                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                IconButton(onClick = onBack, modifier = Modifier.testTag("back")) { Icon(Ic.ChevronBack, stringResource(R.string.back), tint = Mf.textSecondary) }
             }
         },
         actions = { actions() },
-        colors = TopAppBarDefaults.topAppBarColors(containerColor = Mf.bg),
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Mf.bg,
+            titleContentColor = Mf.textPrimary,
+            actionIconContentColor = Mf.textSecondary,
+        ),
     )
 }
 
+/** A glass panel: the one grouped surface of the design system. */
 @Composable
 fun MfCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(20.dp)
     Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Mf.surface1)
+        modifier.fillMaxWidth().glass(shape, 0.8f).clip(shape)
             .let { if (onClick != null) it.clickable(onClick = onClick) else it }
             .padding(16.dp),
         content = content,
@@ -93,7 +101,7 @@ fun Label(text: String, color: Color = Mf.textSecondary) {
 
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.titleSmall, color = Mf.textSecondary, modifier = modifier.padding(top = 12.dp, bottom = 6.dp))
+    Text(text, style = MfType.bodyStrong, color = Mf.textSecondary, modifier = modifier.padding(top = 16.dp, bottom = 6.dp))
 }
 
 /** Signed amount with colour + sign (never colour alone). */
@@ -117,7 +125,7 @@ fun Amount(minor: Long, unit: CurrencyUnit, masked: Boolean, modifier: Modifier 
 @Composable
 fun EmptyState(text: String) {
     Column(Modifier.fillMaxWidth().padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Icon(Icons.Filled.Inbox, null, tint = Mf.textTertiary, modifier = Modifier.size(40.dp))
+        Icon(Ic.SparkleFill, null, tint = Mf.textTertiary, modifier = Modifier.size(36.dp))
         Spacer(Modifier.height(8.dp))
         Text(text, color = Mf.textSecondary)
     }
@@ -219,7 +227,7 @@ fun DateField(label: String, date: String, onDate: (String) -> Unit) {
     Box(Modifier.fillMaxWidth()) {
         OutlinedTextField(
             value = Fmt.digits(date), onValueChange = {}, readOnly = true, label = { Text(label) },
-            trailingIcon = { Icon(Icons.Filled.CalendarMonth, null) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
+            trailingIcon = { Icon(Ic.Calendar, null) }, modifier = Modifier.fillMaxWidth(), singleLine = true,
         )
         Box(Modifier.matchParentSize().clickable { open = true })
     }
