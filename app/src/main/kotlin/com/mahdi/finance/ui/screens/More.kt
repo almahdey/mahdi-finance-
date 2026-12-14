@@ -29,7 +29,7 @@ import androidx.compose.material.icons.filled.PieChart
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -94,7 +94,7 @@ fun MoreScreen(vm: MainViewModel, nav: NavHostController, session: SessionManage
         R.string.grp_plan to listOf(
             MoreItem("budgets", R.string.budgets, Icons.Filled.PieChart),
             MoreItem("goals", R.string.goals, Icons.Filled.Flag),
-            MoreItem("investments", R.string.investments, Icons.Filled.ShowChart),
+            MoreItem("investments", R.string.investments, Icons.AutoMirrored.Filled.ShowChart),
         ),
         R.string.grp_app to listOf(
             MoreItem("security", R.string.security, Icons.Filled.Security),

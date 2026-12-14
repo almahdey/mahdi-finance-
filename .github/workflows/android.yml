@@ -55,6 +55,26 @@ jobs:
           MAHDI_KEY_ALIAS: ${{ secrets.MAHDI_KEY_ALIAS }}
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --stacktrace
 
+      - name: Test and lint summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for p in glob.glob("core/*/build/test-results/test/*.xml") + glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              r = ET.parse(p).getroot()
+              t += int(r.get("tests", 0)); f += int(r.get("failures", 0)); e += int(r.get("errors", 0)); s += int(r.get("skipped", 0))
+          print(f"JVM tests: {t} run, {f} failed, {e} errors, {s} skipped")
+          for p in glob.glob("app/build/reports/lint-results-debug.xml") + glob.glob("app/build/intermediates/lint_intermediate_text_report/**/*.xml", recursive=True)[:0]:
+              issues = ET.parse(p).getroot().findall("issue")
+              from collections import Counter
+              print("lint:", dict(Counter(i.get("severity") for i in issues)))
+              for i in issues:
+                  if i.get("severity") in ("Error", "Fatal"):
+                      loc = i.find("location")
+                      print(" ", i.get("severity"), i.get("id"), (loc.get("file").split("/app/")[-1] + ":" + str(loc.get("line"))) if loc is not None else "", "-", i.get("message")[:160])
+          PY
+
       - name: APK checksum
         run: sha256sum app/build/outputs/apk/debug/*.apk | tee app/build/outputs/apk/debug/SHA256SUMS.txt
 

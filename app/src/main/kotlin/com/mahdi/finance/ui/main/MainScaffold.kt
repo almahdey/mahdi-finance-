@@ -30,10 +30,10 @@ import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RequestQuote
 import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.ShowChart
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -221,14 +221,14 @@ private data class QuickItem(val type: TxnType, val label: Int, val icon: ImageV
 private fun QuickAddHub(nav: NavHostController, close: () -> Unit) {
     val items = listOf(
         QuickItem(TxnType.EXPENSE, R.string.qa_expense, Icons.Filled.ShoppingCart),
-        QuickItem(TxnType.INCOME, R.string.qa_income, Icons.Filled.TrendingUp),
+        QuickItem(TxnType.INCOME, R.string.qa_income, Icons.AutoMirrored.Filled.TrendingUp),
         QuickItem(TxnType.TRANSFER, R.string.qa_transfer, Icons.Filled.SwapHoriz),
         QuickItem(TxnType.EXCHANGE, R.string.qa_exchange, Icons.Filled.CurrencyExchange),
         QuickItem(TxnType.WORK, R.string.qa_work, Icons.Filled.Timer),
         QuickItem(TxnType.WAGE_PAYMENT, R.string.qa_wage_payment, Icons.Filled.Payments),
         QuickItem(TxnType.ADVANCE, R.string.qa_advance, Icons.Filled.RequestQuote),
         QuickItem(TxnType.DEBT, R.string.qa_debt, Icons.Filled.Handshake),
-        QuickItem(TxnType.INVEST, R.string.qa_invest, Icons.Filled.ShowChart),
+        QuickItem(TxnType.INVEST, R.string.qa_invest, Icons.AutoMirrored.Filled.ShowChart),
         QuickItem(TxnType.OPENING, R.string.qa_opening, Icons.Filled.AccountBalanceWallet),
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding()) {

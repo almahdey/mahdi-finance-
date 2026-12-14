@@ -100,7 +100,7 @@ fun GoalsScreen(vm: MainViewModel, nav: NavHostController) {
                     KeyValue(stringResource(R.string.target), Fmt.money(g.targetMinor, ui.unit(g.currencyCode), hide))
                     g.targetDate?.let { KeyValue(stringResource(R.string.target_date), Fmt.digits(it)) }
                     KeyValue(stringResource(R.string.allocated), Fmt.money(sumBook, ui.book, hide))
-                    if (complete && targetBook!! > 0) {
+                    if (complete && targetBook != null && targetBook > 0) {
                         LinearProgressIndicator(progress = { (sumBook.toDouble() / targetBook.toDouble()).toFloat().coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp), color = Mf.gold, trackColor = Mf.surface3)
                     } else if (!complete) {
                         WarningLine(stringResource(R.string.missing_rates, g.currencyCode))

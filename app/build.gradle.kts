@@ -71,8 +71,6 @@ android {
     lint {
         abortOnError = false
         checkReleaseBuilds = false
-        sarifReport = false
-        htmlReport = true
     }
 }
 
