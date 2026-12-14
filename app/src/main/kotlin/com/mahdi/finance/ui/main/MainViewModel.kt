@@ -110,6 +110,12 @@ data class LedgerUi(
         arabic -> a.nameAr
         else -> a.nameEn
     }
+
+    /** Everyday name for per-person accounts ("Ali owes you"); the stored name otherwise. */
+    fun plainName(a: AccountEntity?, arabic: Boolean): String = when (a) {
+        null -> ""
+        else -> com.mahdi.finance.ui.design.Visuals.accountName(a, counterparties.firstOrNull { it.id == a.counterpartyId }?.name, arabic)
+    }
 }
 
 class MainViewModel(private val session: SessionManager, val prefs: Prefs) : ViewModel() {

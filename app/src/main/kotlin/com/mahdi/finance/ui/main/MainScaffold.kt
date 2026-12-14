@@ -185,14 +185,11 @@ fun MainScaffold(session: SessionManager, prefs: Prefs, activity: FragmentActivi
             QuickAddOverlay(vm, nav, req, onClose = { quick = null })
         }
 
-        // Scrolled content never meets the status icons head-on.
-        Box(
-            Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .windowInsetsTopHeight(WindowInsets.statusBars)
-                .background(Brush.verticalGradient(listOf(Mf.bg, Mf.bg.copy(alpha = 0.6f)))),
-        )
+        // Scrolled content never runs under the status icons: an opaque band, then a short fade.
+        Column(Modifier.align(Alignment.TopCenter).fillMaxWidth()) {
+            Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(Mf.bg))
+            Box(Modifier.fillMaxWidth().height(12.dp).background(Brush.verticalGradient(listOf(Mf.bg, Mf.bg.copy(alpha = 0f)))))
+        }
     }
     }
 }

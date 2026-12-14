@@ -89,9 +89,12 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
     }
 }
 
-/** Inline text action (gold), e.g. "See all". Has a 48dp touch height. */
+/**
+ * Inline text action, e.g. "See all". Light ink by default: gold is kept for the primary action,
+ * the "now" marker and the one alert that needs attention. Has a 48dp touch height.
+ */
 @Composable
-fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Mf.gold) {
+fun TextAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = Mf.textPrimary) {
     Box(
         modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 8.dp),
         contentAlignment = Alignment.Center,
@@ -158,17 +161,19 @@ fun Segmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mod
     }
 }
 
-/** A glyph seated in a small dark disc; the disc never carries colour, the glyph may. */
+/**
+ * A row's leading glyph. No disc and no border (a container per row is the template look):
+ * the glyph stands alone in a fixed slot so text columns still line up. The slot never carries
+ * colour; the glyph may. [ring] draws a hairline circle when one item must stand out.
+ */
 @Composable
 fun IconBadge(icon: ImageVector, modifier: Modifier = Modifier, size: Dp = 44.dp, tint: Color = Mf.textSecondary, ring: Color? = null) {
     Box(
         modifier
             .size(size)
-            .clip(CircleShape)
-            .background(Brush.verticalGradient(listOf(Color(0xFF1E2532), Color(0xFF151A24))))
-            .border(1.dp, ring ?: Color.White.copy(alpha = 0.07f), CircleShape),
+            .then(if (ring != null) Modifier.border(1.dp, ring, CircleShape) else Modifier),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.48f)) }
+    ) { Icon(icon, null, tint = tint, modifier = Modifier.size(size * 0.52f)) }
 }
 
 /** Section heading on the atmosphere (no box), with an optional trailing action. */
@@ -213,6 +218,7 @@ fun ListRow(
     iconTint: Color = Mf.textSecondary,
     subtitle: String? = null,
     onClick: (() -> Unit)? = null,
+    chevron: Boolean = false,
     trailing: @Composable RowScope.() -> Unit = {},
 ) {
     Row(
@@ -233,6 +239,8 @@ fun ListRow(
         }
         Spacer(Modifier.width(10.dp))
         trailing()
+        // Opens another page: a quiet chevron (auto-mirrored in Arabic).
+        if (chevron) Icon(Ic.ChevronForward, null, tint = Mf.textTertiary, modifier = Modifier.size(18.dp))
     }
 }
 
@@ -261,12 +269,13 @@ fun SwitchRow(title: String, checked: Boolean, onChange: (Boolean) -> Unit, modi
             onCheckedChange = null,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Mf.onGold,
-                checkedTrackColor = Mf.gold,
-                checkedBorderColor = Mf.gold,
+                // On is a selected state (teal); off stays clearly visible, not a ghost.
+                checkedThumbColor = Mf.bg,
+                checkedTrackColor = Mf.teal,
+                checkedBorderColor = Mf.teal,
                 uncheckedThumbColor = Mf.textSecondary,
                 uncheckedTrackColor = Mf.surface2,
-                uncheckedBorderColor = Mf.outline,
+                uncheckedBorderColor = Mf.textTertiary,
             ),
         )
     }

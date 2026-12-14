@@ -172,7 +172,6 @@ private fun MonthBlock(ui: LedgerUi, d: Dashboard, hide: Boolean) {
     val limits = d.budgets.fold(0L) { a, b -> Money.add(a, b.limitMinor) }
     // Only spending in categories that have a limit is measured against the limits.
     val limitedSpent = d.budgets.fold(0L) { a, b -> Money.add(a, b.spentMinor) }
-    val projected = Flows.projectedMonthSpend(spent, today)
     val dayShare = today.dayOfMonth.toFloat() / month.lengthOfMonth()
     val st = MfType.body
     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp).testTag("month_plan")) {
@@ -180,9 +179,13 @@ private fun MonthBlock(ui: LedgerUi, d: Dashboard, hide: Boolean) {
         Spacer(Modifier.height(4.dp))
         MoneyText(spent, ui.book, MfType.figureLarge, masked = hide)
         Text(stringResource(R.string.spent_so_far), style = st, color = Mf.textSecondary)
-        if (projected != null && projected > spent) {
+        // A recorded reference, not an extrapolation: one large payment early in the month (rent)
+        // would make any "at this pace" estimate wrong.
+        val prev = month.minusMonths(1)
+        val lastMonth = Flows.total(d.days, prev.atDay(1), prev.atEndOfMonth()).expenseMinor
+        if (lastMonth > 0) {
             Text(
-                rich(stringResource(R.string.month_pace), plain("≈ " + if (hide) com.mahdi.finance.ui.design.Money2.masked() else com.mahdi.finance.ui.design.Money2.compact(projected, ui.book))),
+                rich(stringResource(R.string.last_month_total), moneyString(lastMonth, ui.book, MfType.caption, hide, color = Mf.textSecondary)),
                 style = MfType.caption, color = Mf.textTertiary, modifier = Modifier.padding(top = 2.dp),
             )
         }
@@ -193,7 +196,16 @@ private fun MonthBlock(ui: LedgerUi, d: Dashboard, hide: Boolean) {
                 style = st, color = Mf.textSecondary,
             )
             Spacer(Modifier.height(8.dp))
-            Progress(limitedSpent.toFloat() / limits, color = if (limitedSpent > limits) Mf.negative else Mf.gold, thickness = 8.dp, marker = dayShare)
+            Progress(
+                limitedSpent.toFloat() / limits,
+                color = when {
+                    limitedSpent > limits -> Mf.negative
+                    limitedSpent.toFloat() / limits > dayShare + 0.1f -> Mf.negative.copy(alpha = 0.8f)
+                    else -> Mf.textSecondary
+                },
+                thickness = 8.dp,
+                marker = dayShare,
+            )
             Text(stringResource(R.string.marker_today), style = MfType.micro, color = Mf.textTertiary, modifier = Modifier.padding(top = 4.dp))
         }
     }
@@ -219,10 +231,11 @@ private fun BudgetLine(b: BudgetUse, ui: LedgerUi, d: Dashboard, hide: Boolean, 
                     style = st, color = Mf.textTertiary,
                 )
             }
-            TextAction(stringResource(R.string.verb_record), { quick(QuickRequest(TxnType.EXPENSE, categoryId = b.categoryId)) }, Modifier.testTag("budget_record"))
+            TextAction(stringResource(R.string.verb_add_expense), { quick(QuickRequest(TxnType.EXPENSE, categoryId = b.categoryId)) }, Modifier.testTag("budget_record"))
         }
         Spacer(Modifier.height(8.dp))
-        Progress(f, color = if (f > dayShare + 0.1f) Mf.warning else Mf.inMark, marker = dayShare)
+        // Neutral while on pace; red once spending runs ahead of the month (green means money in).
+        Progress(f, color = if (f > 1f) Mf.negative else if (f > dayShare + 0.1f) Mf.negative.copy(alpha = 0.8f) else Mf.textSecondary, marker = dayShare)
     }
 }
 
@@ -232,7 +245,7 @@ private fun GoalLine(g: GoalUse, ui: LedgerUi, d: Dashboard, hide: Boolean, onOp
     val remaining = Money.subtract(g.targetBookMinor, g.allocatedBookMinor).coerceAtLeast(0L)
     Row(Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 20.dp, vertical = 10.dp).testTag("goal_row"), verticalAlignment = Alignment.CenterVertically) {
         Box(contentAlignment = Alignment.Center) {
-            Ring(f, size = 48.dp, color = Mf.gold)
+            Ring(f, size = 48.dp, color = Mf.textSecondary)
             Text(percentText((f * 100).toDouble().coerceAtMost(999.0)), style = MfType.micro, color = Mf.textSecondary)
         }
         Spacer(Modifier.width(14.dp))
@@ -302,14 +315,30 @@ private fun OutlookBlock(ui: LedgerUi, d: Dashboard, hide: Boolean) {
             rich(stringResource(R.string.path_end), moneyString(o.projectedMinor, book, st, hide, color = if (o.projectedMinor < 0) Mf.negative else Mf.textPrimary), plain(Dates.dayMonth(today.plusDays(Dashboard.HORIZON_DAYS.toLong())))),
             style = st, color = Mf.textSecondary, modifier = Modifier.padding(horizontal = 20.dp),
         )
-        if (o.expectedInMinor > 0 || o.dueOutMinor > 0) {
+        if (o.expectedInMinor > 0) {
             Text(
                 rich(stringResource(R.string.outlook_split), moneyString(o.expectedInMinor, book, MfType.caption, hide, color = Mf.positive), moneyString(o.dueOutMinor, book, MfType.caption, hide, color = Mf.textPrimary)),
                 style = MfType.caption, color = Mf.textTertiary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
             )
+        } else if (o.dueOutMinor > 0) {
+            Text(
+                rich(stringResource(R.string.outlook_due_only), moneyString(o.dueOutMinor, book, MfType.caption, hide, color = Mf.textPrimary)),
+                style = MfType.caption, color = Mf.textTertiary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
         }
+        NotCountedNote(ui, d)
         if (o.unconverted.isNotEmpty()) {
             Text(stringResource(R.string.outlook_unconverted), style = MfType.caption, color = Mf.warning, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
         }
+    }
+}
+
+/** Says why listed earnings are missing from the cash figures (they are not cash yet). */
+@Composable
+internal fun NotCountedNote(ui: LedgerUi, d: Dashboard) {
+    val planned = d.upcoming.any { it.kind == com.mahdi.finance.ledger.Upcoming.Kind.PLANNED_WORK }
+    val unpaid = ui.accounts.any { it.subtype == "RECEIVABLE_EMPLOYMENT" && ui.balance(it.id).amountMinor > 0 }
+    if (planned || unpaid) {
+        Text(stringResource(R.string.outlook_not_counted), style = MfType.caption, color = Mf.textTertiary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
     }
 }

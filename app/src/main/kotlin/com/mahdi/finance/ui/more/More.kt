@@ -25,6 +25,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.Icon
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -59,7 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private class Entry(val route: String, val label: Int, val icon: ImageVector)
+private class Entry(val route: String, val label: Int, val icon: ImageVector, val sub: Int? = null)
 
 /** A page under More: back glyph, title, then content on the atmosphere. */
 @Composable
@@ -87,31 +91,38 @@ private fun Group(title: Int) {
 fun MoreScreen(vm: MainViewModel, nav: NavHostController, session: SessionManager) {
     val groups = listOf(
         R.string.grp_money to listOf(
-            Entry("accounts", R.string.accounts_plain, Ic.Wallet),
-            Entry("categories", R.string.categories, Ic.Tag),
-            Entry("currencies", R.string.currencies_rates, Ic.Currency),
+            Entry("accounts", R.string.accounts_plain, Ic.Wallet, R.string.more_sub_accounts),
+            Entry("categories", R.string.categories, Ic.Tag, R.string.more_sub_categories),
+            Entry("currencies", R.string.currencies_rates, Ic.Currency, R.string.more_sub_currencies),
         ),
         R.string.grp_work to listOf(
-            Entry("employers", R.string.work_and_wages, Ic.Briefcase),
-            Entry("advances", R.string.advances_plain, Ic.Hourglass),
-            Entry("debts", R.string.debts_plain, Ic.Handshake),
-            Entry("investments", R.string.investments, Ic.ChartUp),
+            Entry("employers", R.string.work_and_wages, Ic.Briefcase, R.string.more_sub_employers),
+            Entry("advances", R.string.advances_plain, Ic.Hourglass, R.string.more_sub_advances),
+            Entry("debts", R.string.debts_plain, Ic.Handshake, R.string.more_sub_debts),
+            Entry("investments", R.string.investments, Ic.ChartUp, R.string.more_sub_investments),
         ),
         R.string.grp_app to listOf(
-            Entry("settings", R.string.settings, Ic.Settings),
+            Entry("settings", R.string.settings, Ic.Settings, R.string.more_sub_settings),
             Entry("security", R.string.security, Ic.Shield),
-            Entry("backup", R.string.backup, Ic.Archive),
+            Entry("backup", R.string.backup, Ic.Archive, R.string.more_sub_backup),
         ),
     )
     Page(stringResource(R.string.more_menu), nav, "more") {
         groups.forEach { (title, list) ->
             item(key = "g_$title") { Group(title) }
             list.forEach { e ->
-                item(key = e.route) { ListRow(stringResource(e.label), icon = e.icon, onClick = { nav.navigate(e.route) }, modifier = Modifier.testTag("more_${e.route}")) }
+                item(key = e.route) {
+                    val sub = when {
+                        e.route == "security" -> stringResource(if (session.vault.isLockEnabled) R.string.lock_state_on else R.string.lock_state_off)
+                        e.sub != null -> stringResource(e.sub)
+                        else -> null
+                    }
+                    ListRow(stringResource(e.label), icon = e.icon, subtitle = sub, onClick = { nav.navigate(e.route) }, chevron = true, modifier = Modifier.testTag("more_${e.route}"))
+                }
             }
         }
         if (session.vault.isLockEnabled) {
-            item { ListRow(stringResource(R.string.lock_now), icon = Ic.Lock, iconTint = Mf.gold, onClick = { session.lock() }, modifier = Modifier.testTag("lock_now")) }
+            item { ListRow(stringResource(R.string.lock_now), icon = Ic.Lock, onClick = { session.lock() }, modifier = Modifier.testTag("lock_now")) }
         }
         item {
             Text(
@@ -182,6 +193,15 @@ fun SecurityScreen(vm: MainViewModel, nav: NavHostController, session: SessionMa
     val failedMsg = stringResource(R.string.biometric_failed)
 
     Page(stringResource(R.string.security), nav, "security") {
+        // Status read-out first: what protects the data right now, in one glance.
+        item {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("sec_status")) {
+                StatusLine(Ic.Lock, stringResource(R.string.sec_row_encrypted), stringResource(R.string.state_always), true)
+                StatusLine(Ic.Key, stringResource(R.string.app_lock), stringResource(if (lockOn) R.string.state_on else R.string.state_off), lockOn)
+                StatusLine(Ic.EyeOff, stringResource(R.string.sec_row_screens), stringResource(R.string.state_always), true)
+                StatusLine(Ic.Globe, stringResource(R.string.sec_row_network), stringResource(R.string.state_always), true)
+            }
+        }
         item {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().glass(RoundedCornerShape(20.dp), 0.8f).padding(16.dp)) {
                 Text(stringResource(R.string.sec_explain_title), style = MfType.bodyStrong, color = Mf.textPrimary)
@@ -364,5 +384,15 @@ private fun PinFlow(session: SessionManager, task: PinTask, onDone: (String) -> 
                 Text(stringResource(R.string.pin_forget_note), style = MfType.caption, color = Mf.textTertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
             }
         }
+    }
+}
+
+@Composable
+private fun StatusLine(icon: ImageVector, label: String, state: String, on: Boolean) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, tint = if (on) Mf.teal else Mf.textTertiary, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(12.dp))
+        Text(label, style = MfType.body, color = Mf.textPrimary, modifier = Modifier.weight(1f))
+        Text(state, style = MfType.caption, color = if (on) Mf.teal else Mf.textTertiary)
     }
 }

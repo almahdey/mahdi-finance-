@@ -144,8 +144,12 @@ fun QuickAddOverlay(vm: MainViewModel, nav: NavHostController, req: QuickRequest
         ?: ui.cashLike.firstOrNull()?.id
         ?: accounts.firstOrNull()?.id
     val lastTo = vm.prefs.lastAccount("TRANSFER_TO")
+    // The default destination has the same currency: a cross-currency move is an exchange and
+    // would open on "use exchange" instead of a transfer ready to save.
+    val fromCcy = accountId?.let { ui.byId[it] }?.currencyCode
     val account2Id: Long? = account2?.takeIf { id -> id != accountId && ui.moneyAccounts.any { it.id == id } }
-        ?: ui.moneyAccounts.firstOrNull { it.id == lastTo && it.id != accountId }?.id
+        ?: ui.moneyAccounts.firstOrNull { it.id == lastTo && it.id != accountId && it.currencyCode == fromCcy }?.id
+        ?: ui.moneyAccounts.firstOrNull { it.id != accountId && it.currencyCode == fromCcy }?.id
         ?: ui.moneyAccounts.firstOrNull { it.id != accountId }?.id
     val employers = ui.counterparties.filter { it.kind == "EMPLOYER" && !it.archived }
     val lastEmp = vm.prefs.lastAccount("WORK")
@@ -264,7 +268,8 @@ fun QuickAddOverlay(vm: MainViewModel, nav: NavHostController, req: QuickRequest
                                 }
                             }
                         }
-                        TextAction(stringResource(R.string.more_menu), { pick = Pick.MORE }, Modifier.testTag("qa_more"), color = Mf.textSecondary)
+                        // Other kinds (exchange, debts, investments…) behind a glyph, so it never reads as a fifth tab.
+                        RoundIconButton(Ic.Dots, stringResource(R.string.qa_other_kinds), { pick = Pick.MORE }, Modifier.testTag("qa_more"))
                     }
 
                     // ---- Scrollable middle: prompt, amount, consequence, context, category.
@@ -295,9 +300,10 @@ fun QuickAddOverlay(vm: MainViewModel, nav: NavHostController, req: QuickRequest
                         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             when (type) {
                                 TxnType.TRANSFER -> {
-                                    ContextChip(Visuals.accountIcon(acc), ui.name(acc, isAr()), Modifier.weight(1f), "qa_account") { pick = Pick.ACCOUNT }
-                                    Icon(Ic.ChevronForward, null, tint = Mf.textTertiary, modifier = Modifier.padding(horizontal = 4.dp).size(18.dp))
-                                    ContextChip(Visuals.accountIcon(acc2), ui.name(acc2, isAr()), Modifier.weight(1f), "qa_account2") { pick = Pick.ACCOUNT2 }
+                                    // Two pods, labelled, with what each holds now; the arrow follows reading direction.
+                                    AccountPod(stringResource(R.string.qa_from), acc, ui, hide, Modifier.weight(1f), "qa_account") { pick = Pick.ACCOUNT }
+                                    Icon(Ic.ChevronForward, null, tint = Mf.gold, modifier = Modifier.padding(horizontal = 6.dp).size(20.dp))
+                                    AccountPod(stringResource(R.string.qa_to), acc2, ui, hide, Modifier.weight(1f), "qa_account2") { pick = Pick.ACCOUNT2 }
                                 }
                                 TxnType.WORK -> {
                                     ContextChip(Ic.Briefcase, cp?.name ?: stringResource(R.string.qa_add_employer), Modifier.weight(1f), "qa_employer") { pick = Pick.EMPLOYER }
@@ -506,7 +512,8 @@ private fun AmountDisplay(entry: AmountEntry, type: TxnType, unit: CurrencyUnit,
     }
 }
 
-private fun buildAmount(sign: String, n: String): String = sign + Fmt.LRI + n + Fmt.PDI
+// The sign sits inside the isolate, so Arabic shows "−25,000" like every other screen.
+private fun buildAmount(sign: String, n: String): String = Fmt.LRI + sign + n + Fmt.PDI
 
 @Composable
 private fun Consequence(type: TxnType, ui: LedgerUi, acc: AccountEntity?, acc2: AccountEntity?, minor: Long?, unit: CurrencyUnit, gross: Long?, workUnit: CurrencyUnit, hide: Boolean) {
@@ -527,6 +534,27 @@ private fun Consequence(type: TxnType, ui: LedgerUi, acc: AccountEntity?, acc2: 
         else -> gross?.let { rich(stringResource(R.string.qa_earned), moneyString(it, workUnit, st, hide, color = Mf.positive)) }
     }
     if (text != null) Text(text, style = st, color = Mf.textSecondary, modifier = Modifier.padding(horizontal = 24.dp).testTag("qa_consequence"))
+}
+
+@Composable
+private fun AccountPod(label: String, a: AccountEntity?, ui: LedgerUi, hide: Boolean, modifier: Modifier, tag: String, onClick: () -> Unit) {
+    Column(
+        modifier
+            .heightIn(min = 76.dp)
+            .well(RoundedCornerShape(16.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp)
+            .testTag(tag),
+    ) {
+        Text(label, style = MfType.micro, color = Mf.textTertiary)
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 2.dp)) {
+            Icon(Visuals.accountIcon(a), null, tint = Mf.textSecondary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(ui.name(a, isAr()), style = MfType.caption, color = Mf.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            Icon(Ic.ChevronDown, null, tint = Mf.textTertiary, modifier = Modifier.size(14.dp))
+        }
+        if (a != null) MoneyText(ui.balance(a.id).amountMinor, ui.ccy(a), MfType.micro, masked = hide, color = Mf.textSecondary, modifier = Modifier.padding(top = 2.dp))
+    }
 }
 
 @Composable

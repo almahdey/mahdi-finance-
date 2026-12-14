@@ -179,6 +179,7 @@ fun ActivityScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickReque
                                 Text(Fmt.digits(ym.lengthOfMonth().toString()), style = MfType.micro, color = Mf.textTertiary)
                             }
                         }
+                        if (day == null) Text(stringResource(R.string.strip_caption), style = MfType.micro, color = Mf.textTertiary, modifier = Modifier.padding(top = 2.dp))
                         val dSel = day
                         if (dSel != null) {
                             Row(verticalAlignment = Alignment.CenterVertically) {

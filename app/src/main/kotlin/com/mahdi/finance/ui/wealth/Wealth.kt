@@ -60,11 +60,14 @@ import com.mahdi.finance.ui.theme.MfType
 
 /** What a holding is, in the words people use. Order is fixed (it is also the colour order). */
 private enum class Kind(val label: Int, val color: Color) {
-    CASH(R.string.w_cash, Color(0xFFD9B26A)),
-    INVEST(R.string.w_invest, Color(0xFF38D7C9)),
-    DIGITAL(R.string.w_digital, Color(0xFF5E9BFF)),
-    PROPERTY(R.string.w_property, Color(0xFFA9A2C9)),
-    OWED(R.string.w_owed, Color(0xFF7D8596)),
+    // Categorical identities, validated in this order on the #05070C field (OKLCH L 0.48–0.70,
+    // chroma >= 0.10, adjacent colour-blind ΔE >= 13, normal-vision ΔE >= 15). Teal stays free
+    // for the selected state; the legend names every colour.
+    CASH(R.string.w_cash, Color(0xFFB7933F)),
+    INVEST(R.string.w_invest, Color(0xFF488ACB)),
+    DIGITAL(R.string.w_digital, Color(0xFFC97152)),
+    PROPERTY(R.string.w_property, Color(0xFF8C6EBD)),
+    OWED(R.string.w_owed, Color(0xFF29A987)),
 }
 
 private val FIXED_KINDS = listOf("LAND", "PROPERTY", "GOLD", "VEHICLE", "BUSINESS", "OTHER")
@@ -139,19 +142,13 @@ fun WealthScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickRequest
                     Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp).testTag("composition")) {
                         Composition(Kind.entries.map { byKind.getValue(it) to it.color }, thickness = 12.dp)
                         Spacer(Modifier.height(12.dp))
-                        Kind.entries.filter { byKind.getValue(it) > 0 }.chunked(2).forEach { pair ->
-                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
-                                pair.forEach { k ->
-                                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.size(8.dp).clip(CircleShape).background(k.color))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(k.label), style = MfType.caption, color = Mf.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                                        Spacer(Modifier.width(6.dp))
-                                        Text(com.mahdi.finance.ui.design.percentText(byKind.getValue(k).toDouble() * 100.0 / total), style = MfType.caption, color = Mf.textTertiary, maxLines = 1, softWrap = false)
-                                        Spacer(Modifier.width(8.dp))
-                                    }
-                                }
-                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                        // One row per kind: the full name never truncates, and the share lines up.
+                        Kind.entries.filter { byKind.getValue(it) > 0 }.forEach { k ->
+                            Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(8.dp).clip(CircleShape).background(k.color))
+                                Spacer(Modifier.width(10.dp))
+                                Text(stringResource(k.label), style = MfType.caption, color = Mf.textSecondary, modifier = Modifier.weight(1f))
+                                Text(com.mahdi.finance.ui.design.percentText(byKind.getValue(k).toDouble() * 100.0 / total), style = MfType.caption, color = Mf.textPrimary, maxLines = 1, softWrap = false)
                             }
                         }
                     }
@@ -195,13 +192,13 @@ fun WealthScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickRequest
                         val sub = buildList {
                             if (h.kind == Kind.PROPERTY) add(fixedKind?.let { stringResource(kindLabel(it)) } ?: stringResource(R.string.set_kind))
                             if (price != null && asset != null) {
-                                add(stringResource(R.string.last_price_on, Fmt.digits(price.price) + " " + price.quoteCurrency, Dates.dayMonth(java.time.Instant.ofEpochMilli(price.observedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())))
+                                add(stringResource(R.string.last_price_on, priceText(price.price, price.quoteCurrency), Dates.dayMonth(java.time.Instant.ofEpochMilli(price.observedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())))
                             } else {
                                 Dates.parse(h.asOf)?.let { add(stringResource(if (h.kind == Kind.PROPERTY) R.string.valued_on else R.string.as_of, Dates.dayMonth(it))) }
                             }
                         }.joinToString(if (isAr()) "، " else ", ")
                         ListRow(
-                            ui.name(a, isAr()),
+                            ui.plainName(a, isAr()),
                             icon = if (h.kind == Kind.PROPERTY) Visuals.wealthIcon(fixedKind) else Visuals.accountIcon(a),
                             subtitle = sub,
                             onClick = { if (h.kind == Kind.PROPERTY) kindFor = a else nav.navigate(Routes.account(a.id)) },
@@ -227,7 +224,7 @@ fun WealthScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickRequest
                         val owed = -ui.balance(a.id).amountMinor
                         val cp = a.counterpartyId
                         ListRow(
-                            ui.name(a, isAr()), icon = Visuals.accountIcon(a), onClick = { nav.navigate(Routes.account(a.id)) }, modifier = Modifier.testTag("debt_row"),
+                            ui.plainName(a, isAr()), icon = Visuals.accountIcon(a), onClick = { nav.navigate(Routes.account(a.id)) }, modifier = Modifier.testTag("debt_row"),
                         ) {
                             MoneyText(owed, ui.ccy(a), MfType.figureSmall, masked = hide, color = Mf.textPrimary)
                             if (owed > 0 && cp != null && (a.subtype == "LOAN_PAYABLE" || a.subtype == "ADVANCE_LIABILITY")) {
@@ -268,4 +265,14 @@ private fun kindLabel(k: String): Int = when (k) {
     "VEHICLE" -> R.string.k_vehicle
     "BUSINESS" -> R.string.k_business
     else -> R.string.k_other
+}
+
+/** A recorded unit price as entered (exact decimal text), grouped, with the currency label. */
+private fun priceText(price: String, code: String): String {
+    val int = price.substringBefore('.')
+    val frac = price.substringAfter('.', "")
+    val grouped = int.reversed().chunked(3).joinToString(",").reversed() + if (frac.isNotEmpty()) ".$frac" else ""
+    val n = Fmt.LRI + Fmt.digits(grouped) + Fmt.PDI
+    val label = com.mahdi.finance.ui.design.Money2.label(code)
+    return if (Fmt.arabicLayout) "$n\u00A0$label" else "$label\u00A0$n"
 }

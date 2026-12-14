@@ -119,7 +119,7 @@ fun HomeScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickRequest) 
             }
             item {
                 Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
-                    TextAction(stringResource(R.string.customize_home), { nav.navigate("settings") }, Modifier.testTag("customize_home"), color = Mf.textTertiary)
+                    TextAction(stringResource(R.string.customize_home), { nav.navigate("settings") }, Modifier.testTag("customize_home"), color = Mf.textSecondary)
                 }
             }
         }
@@ -176,6 +176,22 @@ private fun AvailableHero(ui: LedgerUi, d: Dashboard?, hide: Boolean, onOpen: ()
                 rich(stringResource(R.string.after_due), moneyString(ac.availableMinor - out, book, MfType.body, hide, color = Mf.textPrimary)),
                 style = MfType.body, color = Mf.textSecondary,
             )
+        }
+        // Earned vs spent answered on the first screen, not only in the chart further down.
+        if (d != null) {
+            val m = Flows.total(d.days, YearMonth.from(d.today).atDay(1), d.today)
+            if (m.incomeMinor > 0 || m.expenseMinor > 0) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    rich(
+                        stringResource(R.string.home_month_line),
+                        plain(Dates.month(d.today.monthValue)),
+                        moneyString(m.incomeMinor, book, MfType.body, hide, color = Mf.positive),
+                        moneyString(m.expenseMinor, book, MfType.body, hide, color = Mf.textPrimary),
+                    ),
+                    style = MfType.body, color = Mf.textSecondary,
+                )
+            }
         }
     }
 }
@@ -264,6 +280,7 @@ private fun WorthBlock(ui: LedgerUi, d: Dashboard, hide: Boolean, onOpen: () -> 
                 selected = sel,
                 onSelect = { sel = it },
                 description = stringResource(R.string.net_worth_plain),
+                valueLabel = { v -> if (hide) Money2.masked() else Money2.compact(v, book) },
                 modifier = Modifier.padding(horizontal = 12.dp).testTag("trajectory"),
             )
         } else {
@@ -355,6 +372,7 @@ private fun FlowBlock(book: CurrencyUnit, d: Dashboard, hide: Boolean, onDetails
             if (ref != null) Text(stringResource(R.string.notch_note), style = MfType.micro, color = Mf.textTertiary, modifier = Modifier.padding(top = 2.dp))
         }
         FlowColumns(cols, i, { sel = it }, Modifier.padding(horizontal = 12.dp).testTag("flow_chart"), description = stringResource(R.string.flow_title))
+        if (cols.size > 1) Text(stringResource(R.string.flow_tap_hint), style = MfType.micro, color = Mf.textTertiary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
     }
 }
 
@@ -394,6 +412,7 @@ private fun UpcomingBlock(ui: LedgerUi, d: Dashboard, hide: Boolean, nav: NavHos
                 rich(stringResource(R.string.path_end), moneyString(o.projectedMinor, book, MfType.body, hide, color = Mf.textPrimary), plain(Dates.dayMonth(today.plusDays(Dashboard.HORIZON_DAYS.toLong())))),
                 style = MfType.body, color = Mf.textSecondary, modifier = Modifier.padding(horizontal = 20.dp),
             )
+            com.mahdi.finance.ui.plan.NotCountedNote(ui, d)
         }
         inWindow.take(4).forEach { u -> UpcomingRow(u, ui, d, hide, nav) }
     }

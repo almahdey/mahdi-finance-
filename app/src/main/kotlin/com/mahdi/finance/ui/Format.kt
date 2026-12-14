@@ -9,6 +9,8 @@ import java.math.BigInteger
 object Fmt {
     const val LRI = '⁦'
     const val PDI = '⁩'
+    /** First-strong isolate: a user-entered name keeps its own direction inside any sentence. */
+    const val FSI = '\u2068'
     var arabicDigits: Boolean = false
     var arabicLayout: Boolean = false
 
@@ -37,10 +39,13 @@ object Fmt {
 
     /** Amount with currency code; the number is a direction isolate so RTL text never reorders it. */
     fun money(minor: Long, unit: CurrencyUnit, masked: Boolean = false, signed: Boolean = false): String {
-        if (masked) return if (arabicLayout) "••••• ${unit.code}" else "${unit.code} •••••"
-        val n = number(minor, unit.exponent)
+        // Same notation as the new screens: د.ع / $ in Arabic, the ISO code in English, a true
+        // minus, and a non-breaking space so the code never wraps away from its number.
+        val label = com.mahdi.finance.ui.design.Money2.label(unit.code, arabicLayout)
+        if (masked) return if (arabicLayout) "•••••\u00A0$label" else "$label\u00A0•••••"
+        val n = number(minor, unit.exponent).replace('-', '−')
         val body = if (signed && minor > 0) "+$n" else n
-        return if (arabicLayout) "$LRI$body$PDI ${unit.code}" else "${unit.code} $LRI$body$PDI"
+        return if (arabicLayout) "$LRI$body$PDI\u00A0$label" else "$label\u00A0$LRI$body$PDI"
     }
 
     /** Plain editable text for a minor amount (no grouping, Western digits). */

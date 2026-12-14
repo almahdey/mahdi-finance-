@@ -32,6 +32,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import com.mahdi.finance.ui.theme.Mf
 import com.mahdi.finance.ui.theme.MfType
 import kotlin.math.abs
@@ -78,6 +80,7 @@ fun Trajectory(
     onSelect: (Int?) -> Unit = {},
     description: String = "",
     height: Dp = 176.dp,
+    valueLabel: ((Long) -> String)? = null,
 ) {
     val tm = rememberTextMeasurer()
     val haptic = LocalHapticFeedback.current
@@ -130,13 +133,20 @@ fun Trajectory(
         val pts = values.mapIndexed { i, v -> Offset(xOf(i, w), yOf(v)) }
         val now = pts.last()
 
-        // Horizon: a hairline floor with the light pooled under "now".
+        // Horizon: a hairline floor and the "now" plumb line.
         val floorY = plotBottom + 6.dp.toPx()
         drawLine(Mf.outline, Offset(0f, floorY), Offset(w, floorY), 1.dp.toPx())
-        drawRect(
-            Brush.radialGradient(listOf(Mf.gold.copy(alpha = 0.16f), Color.Transparent), center = Offset(now.x, floorY), radius = w * 0.32f),
-            topLeft = Offset(0f, floorY), size = Size(w, size.height - floorY),
-        )
+        // Scale: the highest and lowest recorded values as faint guides, so a small change never
+        // looks like a cliff (the range is fitted to the data, not to zero).
+        if (valueLabel != null && n > 1) {
+            val hiV = values.max()
+            val loV = values.min()
+            listOf(hiV, loV).distinct().forEach { v ->
+                val y = yOf(v)
+                drawLine(Mf.outline.copy(alpha = 0.7f), Offset(0f, y), Offset(w, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 4.dp.toPx())))
+                label(tm, valueLabel(v), style, 0f, max(0f, y - 15.dp.toPx()), Mf.textTertiary, 0f)
+            }
+        }
         drawLine(Brush.verticalGradient(listOf(Mf.gold.copy(alpha = 0.0f), Mf.gold.copy(alpha = 0.55f)), startY = now.y, endY = floorY), Offset(now.x, now.y), Offset(now.x, floorY), 1.dp.toPx())
 
         // Area wash and the line itself (cool past warming into gold).
@@ -193,9 +203,9 @@ fun Trajectory(
             label(tm, s, style, x, ly, if (isNow) Mf.gold else Mf.textTertiary, if (i == 0) 0f else if (i >= n) 1f else 0.5f)
         }
         if (projection != null && projectionLabel != null) {
-            // Above the cone, so it never sits on the dashed line.
-            val above = min(now.y, yOf(coneHigh ?: projection))
-            label(tm, projectionLabel, style, w - 10.dp.toPx(), max(0f, above - 24.dp.toPx()), Mf.textSecondary, 1f)
+            // At the projected end, above the cone, so it names the point and never sits on the line.
+            val above = yOf(coneHigh ?: projection)
+            label(tm, projectionLabel, style, w - 10.dp.toPx(), max(0f, above - 20.dp.toPx()), Mf.textSecondary, 1f)
         }
     }
 }
@@ -328,11 +338,18 @@ fun FlowColumns(cols: List<FlowCol>, selected: Int, onSelect: (Int) -> Unit, mod
             },
     ) {
         if (cols.isEmpty()) return@Canvas
-        val axisH = 20.dp.toPx()
+        val slot = size.width / cols.size
+        // Axis labels must never run together ("تشرين الأولتشرين الثاني"): one line if every
+        // label fits its slot, else two lines, else only every k-th label plus the chosen one.
+        val wide = cols.maxOf { tm.measure(it.label, MfType.micro).size.width }.toFloat()
+        val fits1 = wide <= slot - 4.dp.toPx()
+        val wrapped = cols.map { tm.measure(it.label, MfType.micro, constraints = Constraints(maxWidth = max(1, (slot - 2.dp.toPx()).toInt())), maxLines = 2) }
+        val fits2 = !fits1 && wrapped.indices.none { k -> wrapped[k].hasVisualOverflow || wrapped[k].lineCount > cols[k].label.trim().split(' ').size } && wrapped.all { r -> (0 until r.lineCount).all { r.getLineRight(it) - r.getLineLeft(it) <= slot - 2.dp.toPx() } }
+        val every = if (fits1 || fits2) 1 else kotlin.math.ceil(wide / (slot - 4.dp.toPx())).toInt().coerceAtLeast(2)
+        val axisH = if (fits2) 32.dp.toPx() else 20.dp.toPx()
         val base = size.height - axisH
         val top = 6.dp.toPx()
         val m = max(1L, cols.maxOf { max(it.income, it.spending) }).toFloat()
-        val slot = size.width / cols.size
         val bw = min(10.dp.toPx(), slot / 3.2f)
         val gap = 2.dp.toPx()
         val r = min(4.dp.toPx(), bw / 2)
@@ -340,7 +357,7 @@ fun FlowColumns(cols: List<FlowCol>, selected: Int, onSelect: (Int) -> Unit, mod
         cols.forEachIndexed { i, c ->
             val on = i == selected
             val cx = slot * i + slot / 2f
-            val a = if (on) 1f else 0.38f
+            val a = if (on) 1f else 0.55f
             // Rounded data end, square foot: the rect runs past the baseline and is clipped there.
             clipRect(bottom = base) {
                 if (c.income > 0) {
@@ -353,7 +370,14 @@ fun FlowColumns(cols: List<FlowCol>, selected: Int, onSelect: (Int) -> Unit, mod
                 }
             }
             if (on) drawLine(Mf.teal, Offset(cx - bw - 4.dp.toPx(), base + 2.dp.toPx()), Offset(cx + bw + 4.dp.toPx(), base + 2.dp.toPx()), 2.dp.toPx(), cap = StrokeCap.Round)
-            label(tm, c.label, MfType.micro, cx, base + 5.dp.toPx(), if (on) Mf.textPrimary else Mf.textTertiary)
+            val tc = if (on) Mf.textPrimary else Mf.textTertiary
+            when {
+                fits2 -> {
+                    val r = tm.measure(c.label, MfType.micro.copy(color = tc, textAlign = TextAlign.Center), constraints = Constraints.fixedWidth(max(1, (slot - 2.dp.toPx()).toInt())), maxLines = 2)
+                    drawText(r, topLeft = Offset(slot * i + 1.dp.toPx(), base + 5.dp.toPx()))
+                }
+                on || (cols.lastIndex - i) % every == 0 && abs(i - selected) >= every -> label(tm, c.label, MfType.micro, cx, base + 5.dp.toPx(), tc)
+            }
         }
     }
 }

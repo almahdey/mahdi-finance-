@@ -120,11 +120,11 @@ fun moneyString(
         val label = Money2.label(unit.code, ar)
         if (showCurrency && !ar) {
             withStyle(curStyle) { append(label) }
-            append(if (big) "  " else " ")
+            append(if (big) "\u00A0\u00A0" else "\u00A0") // never breaks between code and number
         }
         withStyle(numStyle) { append(Fmt.LRI); append(num); append(Fmt.PDI) }
         if (showCurrency && ar) {
-            append(if (big) "  " else " ")
+            append(if (big) "\u00A0\u00A0" else "\u00A0") // never breaks between code and number
             withStyle(curStyle) { append(label) }
         }
     }
@@ -135,12 +135,13 @@ fun moneyPlain(minor: Long, unit: CurrencyUnit, masked: Boolean = false, signed:
     val ar = Fmt.arabicLayout
     val n = if (masked) Money2.masked() else Money2.number(minor, unit, signed)
     val l = Money2.label(unit.code, ar)
-    return if (ar) "${Fmt.LRI}$n${Fmt.PDI} $l" else "$l ${Fmt.LRI}$n${Fmt.PDI}"
+    return if (ar) "${Fmt.LRI}$n${Fmt.PDI}\u00A0$l" else "$l\u00A0${Fmt.LRI}$n${Fmt.PDI}"
 }
 
 /** Percent with one decimal at most, e.g. 18% / ١٨٪. */
 fun percentText(p: Double, signed: Boolean = false): String {
     val r = BigDecimal(p).setScale(if (kotlin.math.abs(p) < 10) 1 else 0, RoundingMode.HALF_EVEN).stripTrailingZeros().toPlainString()
     val s = (if (signed && p > 0) "+" else "") + r.replace("-", "−")
-    return Fmt.digits(s) + if (Fmt.arabicDigits) "٪" else "%"
+    // Isolated left-to-right, so a sign never jumps to the far side inside Arabic text.
+    return Fmt.LRI + Fmt.digits(s) + (if (Fmt.arabicDigits) "٪" else "%") + Fmt.PDI
 }

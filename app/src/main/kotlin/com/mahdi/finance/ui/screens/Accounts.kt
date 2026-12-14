@@ -57,6 +57,17 @@ import com.mahdi.finance.ui.components.isArabic
 import com.mahdi.finance.ui.main.MainViewModel
 import com.mahdi.finance.ui.main.Routes
 import com.mahdi.finance.ui.theme.Mf
+import com.mahdi.finance.ui.theme.MfType
+import com.mahdi.finance.ui.design.Visuals
+import com.mahdi.finance.ui.design.SectionHeader
+import com.mahdi.finance.ui.design.MoneyText
+import com.mahdi.finance.ui.design.ListRow
+import com.mahdi.finance.ui.design.Ic
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.PaddingValues
+
+/** Claims and debts: a zero balance here means "nothing owed", not an account to show. */
+private val OWED_SUBTYPES = setOf("RECEIVABLE_EMPLOYMENT", "RECEIVABLE_LOAN", "RECEIVABLE_OTHER", "ADVANCE_LIABILITY", "PAYABLE", "LOAN_PAYABLE")
 
 @Composable
 fun AccountsScreen(vm: MainViewModel, nav: NavHostController) {
@@ -69,31 +80,37 @@ fun AccountsScreen(vm: MainViewModel, nav: NavHostController) {
         R.string.grp_investments to setOf("INVESTMENT", "DIGITAL_ASSET", "FIXED_ASSET"),
         R.string.grp_liabilities to setOf("CREDIT_CARD", "ADVANCE_LIABILITY", "PAYABLE", "LOAN_PAYABLE"),
     )
+    val precise by vm.prefs.preciseTerms.collectAsState()
     Column(Modifier.fillMaxSize()) {
         MfTopBar(stringResource(R.string.accounts), { nav.popBackStack() }) {
-            IconButton(onClick = { nav.navigate("account_new") }) { Icon(Icons.Filled.Add, stringResource(R.string.add_account)) }
+            IconButton(onClick = { nav.navigate("account_new") }) { Icon(Ic.Plus, stringResource(R.string.add_account), tint = Mf.textPrimary) }
         }
-        LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
             groups.forEach { (title, subtypes) ->
+                // Empty system accounts ("Other receivables…") and per-person accounts at zero are
+                // bookkeeping, not information: shown only with precise terms on.
                 val list = ui.accounts.filter { it.subtype in subtypes && !it.isPlaceholder && (!it.archived || ui.balance(it.id).amountMinor != 0L) }
-                    .filter { it.subtype !in setOf("RECEIVABLE_EMPLOYMENT", "ADVANCE_LIABILITY", "RECEIVABLE_LOAN", "LOAN_PAYABLE") || ui.balance(it.id).amountMinor != 0L }
+                    .filter { precise || ui.balance(it.id).amountMinor != 0L || it.subtype !in OWED_SUBTYPES }
                 if (list.isNotEmpty()) {
-                    item { SectionTitle(stringResource(title)) }
+                    item(key = "g_$title") { SectionHeader(stringResource(title), Modifier.padding(top = 20.dp, bottom = 2.dp)) }
                     items(list, key = { it.id }) { a ->
-                        MfCard(onClick = { nav.navigate(Routes.account(a.id)) }) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(ui.name(a, ar), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(a.code + if (a.archived) " · " + stringResource(R.string.archived) else "", color = Mf.textTertiary, style = MaterialTheme.typography.bodySmall)
-                                }
-                                val b = ui.balance(a.id)
-                                Amount(if (a.type == "LIABILITY") -b.amountMinor else b.amountMinor, ui.ccy(a), hide)
-                            }
+                        val b = ui.balance(a.id)
+                        val sub = buildList {
+                            if (precise) add(a.code)
+                            if (a.archived) add(stringResource(R.string.archived))
+                        }.joinToString(if (ar) "، " else ", ").ifEmpty { null }
+                        ListRow(
+                            if (precise) ui.name(a, ar) else ui.plainName(a, ar),
+                            icon = Visuals.accountIcon(a),
+                            subtitle = sub,
+                            onClick = { nav.navigate(Routes.account(a.id)) },
+                            modifier = Modifier.testTag("account_row"),
+                        ) {
+                            MoneyText(if (a.type == "LIABILITY") -b.amountMinor else b.amountMinor, ui.ccy(a), MfType.figureSmall, masked = hide)
                         }
                     }
                 }
             }
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
@@ -151,8 +168,9 @@ fun AccountDetailScreen(vm: MainViewModel, nav: NavHostController, id: Long) {
     var rename by remember { mutableStateOf(false) }
     val b = ui.balance(id)
     val unit = ui.ccy(a)
+    val precise by vm.prefs.preciseTerms.collectAsState()
     Column(Modifier.fillMaxSize()) {
-        MfTopBar(ui.name(a, ar), { nav.popBackStack() }) {
+        MfTopBar(if (precise) ui.name(a, ar) else ui.plainName(a, ar), { nav.popBackStack() }) {
             if (!a.isSystem) IconButton(onClick = { rename = true }) { Icon(Icons.Filled.Edit, stringResource(R.string.rename)) }
         }
         LazyColumn(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -166,7 +184,7 @@ fun AccountDetailScreen(vm: MainViewModel, nav: NavHostController, id: Long) {
                             KeyValue(stringResource(R.string.unrealized_fx), Fmt.money(mv - b.bookMinor, ui.book, hide, signed = true))
                         }
                     }
-                    KeyValue(stringResource(R.string.code), a.code)
+                    if (precise) KeyValue(stringResource(R.string.code), a.code)
                     if (a.type == "ASSET" && a.subtype in setOf("CASH", "BANK", "WALLET", "TERM_DEPOSIT")) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(stringResource(R.string.counts_as_available), Modifier.weight(1f))

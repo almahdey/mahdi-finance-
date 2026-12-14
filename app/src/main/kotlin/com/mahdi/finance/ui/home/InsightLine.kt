@@ -150,7 +150,7 @@ fun InsightLine(i: Insight, ui: LedgerUi, d: Dashboard, hide: Boolean, nav: NavH
             Icon(v.icon, null, tint = v.tint, modifier = Modifier.size(20.dp))
             Spacer(Modifier.width(12.dp))
             Text(v.text, style = MfType.body, color = Mf.textSecondary, modifier = Modifier.weight(1f))
-            if (v.verb != null && v.onVerb != null) TextAction(v.verb, v.onVerb)
+            if (v.verb != null && v.onVerb != null) TextAction(v.verb, v.onVerb, color = Mf.gold)
         }
     } else {
         Row(

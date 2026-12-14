@@ -54,7 +54,9 @@ fun describe(t: TxnEntity, ui: LedgerUi): TxnFace {
             Ic.Timer, t.amountMinor, unit, TxnFace.Tone.EARN,
         )
         TxnType.WAGE_PAYMENT.name -> TxnFace(
-            stringResource(R.string.wage_received), joinSub(stringResource(R.string.from_x, cpName), accName),
+            // Pay for hours already counted as income when they were worked: say so, or the
+            // month reads "earned 462,000" next to "received 1,032,000".
+            stringResource(R.string.wage_from, cpName), joinSub(stringResource(R.string.wage_counted), accName),
             Ic.Briefcase, t.amountMinor, unit, TxnFace.Tone.MOVE,
         )
         TxnType.ADVANCE.name -> TxnFace(

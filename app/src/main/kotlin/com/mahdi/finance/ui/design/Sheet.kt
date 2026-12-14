@@ -76,17 +76,15 @@ fun Sheet(onDismiss: () -> Unit, title: String? = null, modifier: Modifier = Mod
                     .fillMaxWidth()
                     .heightIn(max = maxH)
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .background(Mf.surface1)
+                    .background(Mf.bg)
                     .glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .blockTouches()
                     .navigationBarsPadding()
                     .padding(bottom = 12.dp)
                     .testTag(tag),
             ) {
-                Box(Modifier.fillMaxWidth().padding(top = 10.dp), contentAlignment = Alignment.Center) {
-                    Box(Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp)).background(Mf.outline))
-                }
-                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // No drag handle: the sheet does not drag; the close glyph, the dim area and Back close it.
+                Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(title.orEmpty(), style = MfType.heading, color = Mf.textPrimary, modifier = Modifier.weight(1f))
                     RoundIconButton(Ic.Close, closeLabel(), onDismiss, Modifier.testTag("sheet_close"))
                 }

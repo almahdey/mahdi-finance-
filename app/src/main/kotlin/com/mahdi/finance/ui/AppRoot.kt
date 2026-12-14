@@ -59,6 +59,10 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import com.mahdi.finance.Prefs
 import com.mahdi.finance.R
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.mahdi.finance.ui.design.TextAction
+import com.mahdi.finance.ui.design.Sheet
 import com.mahdi.finance.security.LockState
 import com.mahdi.finance.security.SessionManager
 import com.mahdi.finance.ui.design.Atmosphere
@@ -153,7 +157,7 @@ fun PinDots(count: Int) {
             Box(
                 Modifier.size(12.dp).clip(CircleShape)
                     .background(if (i < count) Mf.gold else Mf.surface2)
-                    .border(1.dp, if (i < count) Mf.goldBright else Mf.outline, CircleShape),
+                    .border(1.dp, if (i < count) Mf.goldBright else Mf.textTertiary, CircleShape),
             )
         }
     }
@@ -164,15 +168,15 @@ fun PinDots(count: Int) {
 fun PinPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     val rows = listOf("123", "456", "789")
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             rows.forEach { r ->
-                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { r.forEach { d -> PinKey(d.toString(), enabled) { onDigit(d) } } }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { r.forEach { d -> PinKey(d.toString(), enabled) { onDigit(d) } } }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) { extra?.invoke() }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(width = 80.dp, height = 60.dp), contentAlignment = Alignment.Center) { extra?.invoke() }
                 PinKey("0", enabled) { onDigit('0') }
                 Box(
-                    Modifier.size(72.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button) { onDelete() }.testTag("pin_delete"),
+                    Modifier.size(width = 80.dp, height = 60.dp).clip(RoundedCornerShape(18.dp)).clickable(enabled = enabled, role = Role.Button) { onDelete() }.testTag("pin_delete"),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(Ic.Backspace, contentDescription = stringResource(R.string.delete), tint = Mf.textSecondary, modifier = Modifier.size(26.dp))
@@ -185,7 +189,8 @@ fun PinPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit, extr
 @Composable
 private fun PinKey(label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(72.dp).clip(CircleShape).background(Mf.surface2.copy(alpha = 0.7f)).border(1.dp, Mf.hairline, CircleShape)
+        // Same key as the Quick Add keypad: one keypad language across the app.
+        Modifier.size(width = 80.dp, height = 60.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.045f))
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag("pin_$label"),
         contentAlignment = Alignment.Center,
     ) {
@@ -300,6 +305,7 @@ fun LockScreen(session: SessionManager, prefs: Prefs, activity: FragmentActivity
     val wrong = stringResource(R.string.pin_wrong)
     val bioTitle = stringResource(R.string.unlock_biometric_title)
     val usePin = stringResource(R.string.use_pin)
+    var forgot by remember { mutableStateOf(false) }
 
     LaunchedEffect(tick) {
         waitMs = session.throttle.waitMs()
@@ -384,7 +390,7 @@ fun LockScreen(session: SessionManager, prefs: Prefs, activity: FragmentActivity
                 onDelete = { if (pin.isNotEmpty()) pin = pin.dropLast(1) },
                 extra = {
                     if (session.vault.isBiometricEnabled && !session.throttle.biometricLockedOut) {
-                        Box(Modifier.size(72.dp).clip(CircleShape).clickable(role = Role.Button) { tryBiometric() }, contentAlignment = Alignment.Center) {
+                        Box(Modifier.size(width = 80.dp, height = 60.dp).clip(RoundedCornerShape(18.dp)).clickable(role = Role.Button) { tryBiometric() }, contentAlignment = Alignment.Center) {
                             Icon(Ic.Fingerprint, contentDescription = bioTitle, tint = Mf.gold, modifier = Modifier.size(34.dp))
                         }
                     }
@@ -392,6 +398,12 @@ fun LockScreen(session: SessionManager, prefs: Prefs, activity: FragmentActivity
             )
             Spacer(Modifier.height(16.dp))
             Text(stringResource(R.string.no_wipe_note), style = MfType.caption, color = Mf.textTertiary, textAlign = TextAlign.Center)
+            TextAction(stringResource(R.string.forgot_pin), { forgot = true }, Modifier.testTag("forgot_pin"), color = Mf.textSecondary)
+        }
+    }
+    if (forgot) {
+        Sheet({ forgot = false }, stringResource(R.string.forgot_pin)) {
+            Text(stringResource(R.string.forgot_pin_text), style = MfType.body, color = Mf.textSecondary, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
         }
     }
 }

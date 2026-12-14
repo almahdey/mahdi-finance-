@@ -106,6 +106,24 @@ object Visuals {
         else -> Ic.WalletDuo
     }
 
+    /**
+     * Everyday name for an account that exists per person or employer. The ledger keeps names
+     * like "Loans Receivable — Ali"; people read "Ali owes you". [person] is the counterparty's
+     * name; without one, or for any other account, the stored name is used.
+     */
+    fun accountName(a: AccountEntity, person: String?, arabic: Boolean): String {
+        val p = person?.let { Fmt.FSI + it + Fmt.PDI }
+        val stored = if (arabic) a.nameAr else a.nameEn
+        if (p == null) return stored
+        return when (a.subtype) {
+            "RECEIVABLE_EMPLOYMENT" -> if (arabic) "أجور لم تستلمها من $p" else "Unpaid wages from $p"
+            "RECEIVABLE_LOAN" -> if (arabic) "لك عند $p" else "$p owes you"
+            "LOAN_PAYABLE" -> if (arabic) "دَين $p عليك" else "You owe $p"
+            "ADVANCE_LIABILITY" -> if (arabic) "مبلغ مقدَّم من $p" else "Advance from $p"
+            else -> stored
+        }
+    }
+
     fun wealthIcon(kind: String?): ImageVector = when (kind) {
         "LAND" -> Ic.LandDuo
         "PROPERTY" -> Ic.BuildingsDuo
