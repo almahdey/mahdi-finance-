@@ -20,7 +20,7 @@ flowchart TB
   DEK --> DB[(mahdi.db<br/>SQLCipher AES-256 page encryption + HMAC)]
 
   BMK[BMK — Backup Master Key<br/>random 256-bit, per book] -->|stored inside DB| DB
-  REC[/Recovery methods — D-03 open<br/>backup password · Block Store · optional Recovery Key<br/>see 14_BACKUP_RECOVERY_OPTIONS/] -.each wraps BMK in a key slot.-> BMK
+  REC[/Recovery methods<br/>passphrase: P4, D-20 · Block Store / Recovery Key: D-03, P8<br/>see 14_BACKUP_RECOVERY_OPTIONS/] -.each wraps BMK in a key slot.-> BMK
   BMK -->|wraps per-archive key| ARCH[(.mfbk archives)]
 ```
 
@@ -31,7 +31,7 @@ flowchart TB
 | K_dev | Android Keystore, non-exportable | Keystore | Outer wrap of W_pin so the file is useless off-device | App install |
 | K_bio | Android Keystore, `setUserAuthenticationRequired(true)`, strong biometric only, `setInvalidatedByBiometricEnrollment(true)` | Keystore | Wraps the DEK; usable only right after a successful biometric match (CryptoObject) | Until biometric enrollment changes |
 | BMK | `SecureRandom`, 32 bytes, when backup is first enabled (**revised**: no longer derived from a Recovery Key) | Inside the encrypted DB, so usable only when unlocked; plus one key slot per enabled recovery method | Wraps each archive's random file key | Until explicitly rotated |
-| Recovery-method secrets | Backup password (Argon2id heavy), optional Recovery Key, optional Block Store copy — **decision D-03 open** | Never stored in clear. Slots hold BMK wrapped by each method. | Reach the BMK on a new phone | See `14_…` |
+| Recovery-method secrets | **Backup passphrase (Argon2id 256 MiB, P4; D-20, accepted)**. Optional Recovery Key / Block Store copy (D-03, P8) | Never stored in clear. Slots hold the BMK wrapped by each method. The passphrase path uses **no Keystore key and no Block Store** (`14_…` §8.1) | Reach the BMK on a new phone or a clean install | `14_…` §8 |
 
 **Separation (§4 "separate backup encryption key"):** backups never use the DEK. Leaking a backup archive does not expose the device DB key, and vice versa.
 

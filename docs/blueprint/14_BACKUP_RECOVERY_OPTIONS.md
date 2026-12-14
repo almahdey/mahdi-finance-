@@ -43,7 +43,7 @@ flowchart LR
 
 ### M2 — Backup password (user-chosen, separate from the app PIN)
 
-- **What the user does:** once, chooses a password or passphrase. The app can suggest a 4-word passphrase.
+- **What the user does:** once, accepts a generated **6-word passphrase** (default) or sets a custom one. See §8 for the approved P4 design. *(Rev 2)*
 - **To restore:** Google account + the password.
 - **Key derivation:** Argon2id with *heavy* parameters (target 256 MiB, t = 4, about 1–2 s on the S25 Ultra). This cost is paid only when setting the password and when restoring, never on daily backups.
 - **Main risk 1 — offline guessing.** Anyone who obtains the archives (e.g. someone who takes over the Google account and installs this app) can try passwords offline; there is no server to limit attempts.
@@ -55,11 +55,12 @@ flowchart LR
   | 6-digit number | 10⁶ | **~8 minutes** — forbidden |
   | 8-digit number | 10⁸ | **~14 hours** — forbidden |
   | Typical human password | ~2³⁰ | **~6 days** — rejected by the strength check |
-  | 3 random words | 4.7 × 10¹¹ | ~7 years — minimum acceptable |
+  | 3 random words | 4.7 × 10¹¹ | ~7 years — too weak; not offered |
   | 8 random characters [a-z0-9] | 2.8 × 10¹² | ~45 years |
-  | **4 random words** | 3.7 × 10¹⁵ | **~58,000 years** — recommended |
+  | 4 random words | 3.7 × 10¹⁵ | ~58,000 years |
+  | **6 random words (generated default, Rev 2)** | 2.2 × 10²³ (≈ 77.5 bits) | **~3.5 × 10¹² years** |
 
-  Mitigation: a strength estimator blocks weak passwords. The minimum is about 3 random words; 4 are recommended.
+  Mitigation (Rev 2): the default is a generated 6-word passphrase. Custom passphrases follow the rules in §8.3; a strength estimator is only a rejection filter, never proof of entropy.
 - **Main risk 2 — forgetting.** A password used once every few years is easy to forget. Mitigation: an *optional* reminder asks for the password every 6 months (10 seconds, can be disabled — see Q-03).
 - **Verification status:** standard cryptography (Argon2id libraries verified in TEST_REPORT E-15/E-16).
 
@@ -146,3 +147,81 @@ The app requires **at least one** method before the first backup and warns if on
 | **Q-03** | Backup-password reminder: off, or every 6 months (one 10-second check)? | Every 6 months, dismissible |
 
 Until answered, D-03 stays **Open**. P8 also starts with a **verification spike** for M3 (and M5) on the owner's device before any M3 code is written.
+
+## 8. Approved P4 design — passphrase export/import (owner, 2026-12-14) *(Rev 2)*
+
+**Scope.** Q-10 option B moves a minimal encrypted export/import to P4. It uses the passphrase method (M2) **only**. Block Store (M3) and the optional Recovery Key (M1) stay deferred to D-03 at P8.
+
+### 8.1 Key path, with no device dependency (B-11 item 11)
+
+```
+passphrase ──Argon2id(salt, m, t, p from header)──► KEK (32 B)
+KEK ──AES-256-GCM unwrap (slot in header)──► BMK (32 B)        ← wrong passphrase fails here (GCM tag)
+BMK ──AES-256-GCM unwrap (wrapped_file_key)──► file_key
+file_key ──► manifest + payload chunks (AES-256-GCM, header in AAD)
+manifest ──► payload_db_key (ephemeral SQLCipher key of the payload DB)
+```
+
+- Every input to this chain is in the `.mfbk` file or in the user's head. **No Android Keystore key, no Block Store, no device identifier and no Google account secret is used.**
+- The chain lives in `:core:backup-format`, a pure-JVM module with no Android classes. That makes Keystore independence testable by construction (TBK-17).
+- The BMK is random per book. On the device it is stored only inside the encrypted database.
+- After a restore, the new device creates a **new** DEK wrapped by its own Keystore keys and a new PIN/biometric. The BMK carries over inside the restored database, so later exports keep working with the same passphrase.
+- The archive format is the P8 `.mfbk` v1 (`08_…` §2), so P8 reuses it rather than replacing it.
+
+### 8.2 Generated passphrase (default)
+
+| Item | Specification |
+|---|---|
+| Word list | A uniform list of **7,776** unique words (EFF large list, CC BY 3.0). Vendored in the app with its SHA-256 pinned in a test. The licence attribution is shown in About |
+| Generation | **6 words**, each chosen independently with `SecureRandom` by rejection sampling, so there is no modulo bias |
+| Entropy | 6 × log₂ 7,776 = **77.55 bits**, exact by construction |
+| Offline guessing | At 1,000 Argon2id guesses/s (multi-GPU assumption), the average time is about 3.5 × 10¹² years |
+| Confirmation | The user re-types the words once. The app then decrypts the new slot immediately to prove the passphrase opens it |
+
+### 8.3 Custom passphrases (allowed, never assumed strong)
+
+- They must be at least **20 characters** and must not appear in a bundled list of common or breached passwords (offline).
+- A strength estimator may **reject** a candidate. It is **never** used as proof of entropy.
+- The UI labels a custom passphrase "strength not verifiable" and requires an explicit acknowledgement. The generated passphrase remains the recommended option.
+- A periodic passphrase-check reminder (Q-03) is decided with D-03 at P8.
+
+### 8.4 Argon2id configuration (documented and benchmarked)
+
+| Parameter | Value |
+|---|---|
+| Variant / version | Argon2id, v1.3 (0x13) |
+| Memory m | **256 MiB** (262,144 KiB), fixed |
+| Iterations t | **4** (initial value; tuned only by the benchmark rule below) |
+| Parallelism p | **1** (identical on the native library and the BouncyCastle fallback) |
+| Salt / output | 16 random bytes per slot / 32 bytes |
+| Storage | m, t, p and the salt are written into the slot, so restore always uses the archive's own parameters on any device |
+
+**Benchmark rule.** At the start of P4, the KDF is measured on the release build on your S25 Ultra: 10 runs with argon2kt and 10 with BouncyCastle, recording median and P90.
+
+- Target: a native median of **1.0–3.0 s**.
+- If the median is below 1.0 s, raise t. If above 3.0 s, lower t, but never below 3. m is not lowered.
+- The final values are recorded in TEST_REPORT before any export ships.
+- A restore on the CI x86_64 emulator (API 36) must finish key derivation in under 15 s.
+
+**Reference already measured (TEST_REPORT E-23).** These figures come from a container JVM, not from the phone:
+
+| Measurement | Result |
+|---|---|
+| BouncyCastle 1.87 against the RFC 9106 §5.3 Argon2id test vector | **MATCH** |
+| 256 MiB, t=4, p=1 | median **1,082 / 1,143 ms** in two sessions (4-vCPU Xeon 2.3 GHz, JDK 21) |
+| 64 MiB, t=3, p=1 (PIN parameters) | median 153 / 183 ms |
+
+### 8.5 Restore that never harms existing data
+
+| Step | Action | On failure |
+|---|---|---|
+| 1 | Read the header from the user-selected file (SAF stream). Nothing is written | Show an error; existing data untouched |
+| 2 | Derive the KEK and unwrap the BMK | **Wrong passphrase → GCM failure. Nothing written** |
+| 3 | Decrypt chunks into an app-private staging area, verifying every GCM tag, the chunk order, the final flag and the manifest SHA-256 | Delete staging; existing data untouched |
+| 4 | Open the staged DB and validate it: `cipher_integrity_check`, `integrity_check`, `foreign_key_check`; schema version supported (migrate in staging if older); every POSTED entry balanced; trial balance and record counts equal to the manifest | Delete staging; existing data untouched |
+| 5 | Only now: if data exists, take an encrypted pre-restore snapshot, then **atomic rename swap**. On a clean install, move the staged DB into place | Crash-safe: either the old DB or the new DB is complete, never a mix |
+| 6 | Re-key to a new DEK (new Keystore keys, new PIN/biometric). Delete staging | Retry is possible; the snapshot is kept |
+
+### 8.6 Acceptance tests (P4 gate; `10_…` §5)
+
+TBK-17…TBK-23. **Rule:** recovery is reported as working only after TBK-18 (cross-device, CI) and TBK-19 (S25 Ultra reinstall) pass and are recorded in TEST_REPORT.

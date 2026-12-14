@@ -66,6 +66,7 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 | G-06 | Seamless edit: edit and delete of a paid work session (automatic settlement re-linking, overpayment question), plus undo. Expected statements identical to "as if entered correctly the first time" (INV-13). |
 | G-07 | Digital assets (`13_…` §4): buy BTC, sell (gain 20,034), swap to ETH (gain 10,672), own-wallet transfer with network fee (fee gain 106.72), valuation of the W-21…W-24 holdings (BTC −34,482.72, ETH +11,000); then, asserted separately, ETH reward (income 1,965) and USDT receivable settlement (FX gain 5,000). |
 | G-08 | Edit cascade: edit the first BTC purchase price after the later sale and swap → realized gains of both re-computed automatically; INV-09/10/15 hold. |
+| G-09 | *(Rev 2)* FX weighted-average story (`05_…` §6a, E1–E7): realized FX +18,500 (loss 4,000; gains 12,000 and 10,500); same-currency transfer 393,000 with no FX; unrealized at 1,340 of Cash +21,000 and Bank +9,000 (not posted); USD Cash ends at 0 USD and 0 IQD. |
 
 ## 2.4 Seamless edit tests (D-06)
 
@@ -92,6 +93,8 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 - Parsing in both digit systems and both decimal separators.
 - Static: a build fails if `Float`/`Double` appear in money modules (test the rule with a fixture).
 - Historical rate freeze: changing today's rate leaves all past `book_amount` values and past reports identical.
+- *(Rev 2)* The precision examples P-1…P-7 of `05_…` §5.1 are table tests with exact expected fils.
+- *(Rev 2)* FX reconciliation tests **TFX-01…TFX-08** (`05_…` §6a): an independent rational reference, carrying conservation, closed-position identity, trial balance, display isolation, overflow and replay determinism. They are part of the P2 exit criteria.
 
 ## 4. Security tests
 
@@ -110,6 +113,25 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 | TSEC-11 | PIN change re-wraps the DEK; the old PIN no longer works; data intact | L5 |
 | TSEC-12 | DB key rotation (`rekey`) preserves data | L5 |
 
+### 4a. Ledger trigger tests *(Rev 2, B-11 item 5; `02_…` §4.2)*
+
+These are raw-SQL tests against SQLCipher (L5). The same SQL also runs on JVM SQLite (L4). The 12 cases were pre-verified in SQLite 3.53.1 (TEST_REPORT E-22).
+
+| ID | Case | Expected |
+|---|---|---|
+| TDB-01 | DRAFT entry with intermediate unbalanced lines, then a line edit, all in one transaction | Allowed |
+| TDB-02 | Balanced DRAFT → POSTED | Committed |
+| TDB-03 | Multi-currency entry with an FX line (book balanced, currencies differ) | Posted |
+| TDB-04 | Insert an entry directly as POSTED | `LEDGER_POST_VIA_DRAFT_ONLY` |
+| TDB-05 | Post with book debits ≠ credits | `LEDGER_UNBALANCED`; transaction rolled back |
+| TDB-06 | Post with a single line | `LEDGER_UNBALANCED` |
+| TDB-07 | Single-currency entry balanced in book but not in its own currency | `LEDGER_UNBALANCED` |
+| TDB-08 | Update or delete a line of a POSTED entry | Rejected |
+| TDB-09 | Insert a line into a POSTED entry; move a DRAFT line into it | Rejected |
+| TDB-10 | POSTED → DRAFT; delete a POSTED entry | Rejected |
+| TDB-11 | Book-currency line with `amount_minor ≠ book_amount_minor` | `LEDGER_BOOK_CCY_MISMATCH` |
+| TDB-12 | After every rejected case and rollback | 0 DRAFT rows; reports (POSTED-only) unchanged |
+
 ## 5. Backup and restore tests
 
 | ID | Test |
@@ -127,18 +149,30 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 | TBK-11 | Scheduled backup: due at session end → archive created → worker uploads with the app closed |
 | TBK-12 | Archive contains no plaintext financial strings (grep test on the archive) |
 | TBK-13 | Recovery slots: an archive opens with **each** enabled method independently; it fails cleanly with a wrong password or key |
-| TBK-14 | Backup-password strength gate: rejects 6/8-digit numbers and common passwords; accepts ≥ 3 random words |
+| TBK-14 | *(Rev 2)* Custom-passphrase gate: rejects < 20 characters, digit-only strings and entries in the bundled common/breached list. The estimator can only reject. The UI requires the "strength not verifiable" acknowledgement |
 | TBK-15 | Changing a method re-wraps retained archives on request; old secret no longer opens re-wrapped archives |
 | TBK-16 | **Block Store spike (device, before any M3 code):** store/retrieve; E2EE availability flag; behaviour after (a) Google restore to a second device, (b) "set up as new", (c) Samsung Smart Switch — results decide D-03 M3 |
+
+**P4 passphrase export/import gate (D-20, `14_…` §8).** Recovery is reported as working only after TBK-18 and TBK-19 pass and are recorded in TEST_REPORT.
+
+| ID | Test | Layer |
+|---|---|---|
+| TBK-17 | Keystore independence: a pure-JVM test (`:core:backup-format`, no Android classes) decrypts a P4 archive and validates it using **only the file and the passphrase** | L1 |
+| TBK-18 | Cross-device: export on a CI emulator (API 36) → copy the file → import on a **separate fresh** emulator (API 37) with no shared state. Per-table hashes, trial balance and all account balances are identical | L5 |
+| TBK-19 | Clean install: on the S25 Ultra, export → uninstall (which destroys the Keystore keys) → reinstall → import → balances identical; new PIN and biometric set. Repeated on a second device if available | L8 |
+| TBK-20 | Wrong passphrase: the import fails at the GCM unwrap; SHA-256 of the live DB file, the `keys/` files and the staging directory are unchanged | L5 |
+| TBK-21 | Corrupt or tampered archive (one byte in header, slot, manifest, payload or final chunk; truncation): rejected **before** any swap; live DB hash unchanged | L1 + L5 |
+| TBK-22 | Crash injection at each step 1–6 of `14_…` §8.5: after restart, either the old DB or the new DB is complete; the pre-restore snapshot is intact | L5 |
+| TBK-23 | Generator: the vendored word list has 7,776 unique entries and its pinned SHA-256; 10⁶ generated words pass a χ² uniformity test (α = 0.001); exactly 6 words per passphrase | L1 |
 
 ## 5a. UX tests (`12_…`)
 
 | Test | Method | Target |
 |---|---|---|
 | Step counts per key task (REQ-UX-01) | Compose UI tests that count interactions | Targets in `12_…` §2 |
-| Performance budgets (REQ-UX-03) | Macrobenchmark: startup, unlock→dashboard, tab switch, Quick Add open, scroll `FrameTimingMetric`; run on the S25 Ultra (authoritative) and the CI emulator (indicative) | `12_…` §6 |
+| Performance budgets (REQ-UX-03) | *(Rev 2)* Three layers, each with its own metric: UI latency (input → frame), initialization (start/unlock → fully drawn), end-to-end (step count gate). Run under the reproducible protocol of `12_…` §6.4 on the S25 Ultra `benchmark` build (authoritative: median of 10). The CI emulator is a regression signal only | `12_…` §6.1–6.3 |
 | Reduce motion (REQ-UX-06) | UI tests at animator scale 0: no transition waits, all content reachable | Pass |
-| Usability sessions (REQ-UX-04) | Protocol in `12_…` §7 | SUS ≥ 80; task targets met |
+| Usability sessions (REQ-UX-04) | Protocol in `12_…` §7 | Objective gate: tasks completed unassisted; step targets met. SUS and human time on task are recorded as supplementary owner feedback, with no pass/fail threshold |
 | Dashboard customization (REQ-UX-05) | Reorder/resize/add/remove persists across restarts and restores | Pass |
 
 ## 6. UI, localization and accessibility tests

@@ -3,9 +3,9 @@
 | Item | Value |
 |---|---|
 | Phase | 0 — Blueprint (no implementation) |
-| Revision | **1 (2026-12-14)** — owner decisions on D-03, D-04, D-06, D-08, UX. Change report: [PHASE0_REVISION_1.md](PHASE0_REVISION_1.md) |
-| Status | **Awaiting product-owner approval of Revision 1** |
-| Requirements sources | `docs/spec/ADDENDUM_v1.0.md` · `docs/spec/MASTER_PROMPT.md` (pushed 2026-12-14; **same text as the addendum** — see §6) · `docs/spec/OWNER_DECISIONS_2026-12-14.md` |
+| Revision | **2 (2026-12-14)** — owner gate decisions (Q-09 closed, Q-10, B-1…B-11, P4 recovery). Revision 1: [PHASE0_REVISION_1.md](PHASE0_REVISION_1.md) |
+| Status | **One owner approval pending: D-19 (FX policy and precision model) final approval.** All other Phase 1 gates are resolved or are owner actions (§8) |
+| Requirements sources | `docs/spec/ADDENDUM_v1.0.md` · `docs/spec/MASTER_PROMPT.md` (same text as the addendum, §6) · `docs/spec/OWNER_DECISIONS_2026-12-14.md` · `docs/spec/OWNER_DECISIONS_2026-12-14_GATES.md` |
 
 ## 1. Deliverables (Addendum §9) and additions
 
@@ -34,16 +34,17 @@
 - **Accounting basis:** accrual double-entry with a separate cash-flow report. One write path; posted entries immutable.
 - **Edit (D-06):** the user just edits and saves. A `txn`/`txn_version` layer creates hidden mirror entries, replays lots and writes the audit trail internally.
 - **Money and assets:**
-  - `Money` = `Long` minor units for fiat (IQD 3 decimals, USD 2).
+  - `Money` = `Long` minor units for fiat (IQD 3 decimals = fils, USD 2). One precision model covers every value (`05_…` §5, D-19).
+  - FX: weighted-average book value per foreign-currency account, with realized FX and display-only unrealized FX. This is a management-accounting policy (`05_…` §6a, D-19).
   - `AssetQuantity` = `BigInteger` atomic units for digital assets (BTC 8, ETH 18), held in a separate catalogue and account group.
   - Asset prices are timestamped, so valuation works both now and historically.
-- **Security:** SQLCipher + DEK wrapped by PIN (Argon2id) and a biometric-bound Keystore key; the vault is locked when the app is locked. Backups use a separate random BMK, reachable on a new phone through **recovery methods chosen per D-03** (no mandatory Recovery Key).
+- **Security:** SQLCipher + DEK wrapped by PIN (Argon2id) and a biometric-bound Keystore key; the vault is locked when the app is locked. Backups use a separate random BMK. In **P4** it is reachable on any device through a **6-word passphrase** with no Keystore or Block Store involved (D-20, `14_…` §8). Further methods are added in P8 per D-03.
 - **UX as an engineering priority:**
   - command-center dashboard;
   - amount-first Quick Add (2–3 taps);
   - motion and haptics;
-  - measurable performance budgets on the S25 Ultra;
-  - usability gates (SUS ≥ 80).
+  - measurable performance budgets on the S25 Ultra, in three layers (UI latency, initialization, end-to-end) under a reproducible protocol (`12_…` §6);
+  - usability sessions with objective gates; SUS is supplementary owner feedback.
 
 ## 3. Assumptions (unchanged unless noted)
 
@@ -57,28 +58,36 @@
 | A-06 | No receipt photos/attachments in v1 | +5–8 days |
 | A-07 | **New:** no on-chain or exchange API sync for digital assets in v1 (manual/CSV) | See Q-06 |
 
-## 4. Decision register D-01 … D-18
+## 4. Decision register D-01 … D-20 *(Rev 2)*
 
-| ID | Decision | Status (2026-12-14) | Summary |
-|---|---|---|---|
-| D-01 | Key model: vault cryptographically locked when the app is locked (Model B) | **Proposed — awaiting approval** (unchanged) | DEK only via PIN (Argon2id) or strong biometric |
-| D-02 | Scheduled backup: archive at session end, background upload | **Proposed — awaiting approval** (unchanged) | Required by D-01 |
-| D-03 | Backup recovery method | **Revised → OPEN.** Mandatory Recovery Key **removed** per owner. Options A–D analysed with risks in `14_…`; **Option B recommended (backup password + Block Store, Recovery Key optional)**; **not adopted** until Q-01…Q-03 are answered and the Block Store spike passes | |
-| D-04 | Currencies, digital assets, FX method | **ACCEPTED (owner, 2026-12-14), scope expanded:** IQD + USD active; BTC + ETH active as separate digital assets with per-asset precision, timestamped prices, current and historical valuation (`13_…`). The FX method (spot for pooled cash; historical carrying for open items) is kept. | Sub-items Q-04, Q-05/D-14 open |
-| D-05 | Cost method FIFO default, AVG optional; also for digital assets | **Proposed — awaiting approval** | |
-| D-06 | Editing posted transactions | **ACCEPTED as revised (owner):** natural edit/save; reversal, versioning, lot replay and audit happen internally and are invisible by default (`04_…` W-20, `12_…` §4) | |
-| D-07 | Manual Drive export via Storage Access Framework | **Proposed — awaiting approval** (unchanged) | |
-| D-08 | SDK levels | **ACCEPTED (owner) — security-library verification done (see §5); no blocker found.** minSdk 36, compileSdk 37, targetSdk 37; AGP 9.5.x, Gradle ≥ 9.6 | One remaining check (Room integration route) is a P3 spike, non-blocking |
-| D-09 | Chart time axis direction in Arabic | **OPEN** — owner preference needed (Q-07) | |
-| D-10 | Digits setting independent of language | **Proposed — awaiting approval** | |
-| D-11 | Build/emulator tests in GitHub Actions | **Proposed — awaiting approval** | Still required: this container has no Android SDK/KVM |
-| D-12 | External AI optional, last phase, suggestion-only | **Proposed — awaiting approval** | |
-| D-13 | Digital-asset accounting: lots; swap = disposal + acquisition at fair value; network fee = disposal; rewards = income at fair value | **New — Proposed** | `13_…` §4 |
-| D-14 | Price/rate data: manual + trade-derived by default; optional opt-in online feed | **New — OPEN** (Q-05: allow? which provider?) | |
-| D-15 | "Advanced view" (accounting details) toggle, default off | **New — Proposed** | `12_…` U1 |
-| D-16 | Biometrics via `androidx.biometric` 1.4.0 stable (not the bare framework class) | **New — Proposed** | Vendor workarounds |
-| D-17 | Argon2id via `argon2kt` 1.6.0 (16 KB-aligned, verified), BouncyCastle fallback | **New — Proposed** | |
-| D-18 | Room ↔ SQLCipher route chosen by P3 spike (`SupportOpenHelperFactory` or `SQLCipherDriver`) | **New — Proposed** | Both verified present in the AAR |
+Each record is in `TECHNICAL_DECISIONS.md`, including the 26 B-11 items individually.
+
+| ID | Decision | Status (2026-12-14) |
+|---|---|---|
+| D-01 | Key model B: vault cryptographically locked when the app is locked | **Accepted** (B-5) |
+| D-02 | Scheduled backup at session end, background upload | Proposed — **deferred to P8** |
+| D-03 | Backup recovery methods | Passphrase baseline **accepted** for P4 (→ D-20). Block Store / optional Recovery Key: **open, deferred to P8** (Q-01…Q-03) |
+| D-04 | IQD + USD; BTC + ETH as digital assets; timestamped prices | **Accepted** (owner). FX method → D-19 |
+| D-05 | FIFO default, AVG optional per holding (incl. digital assets) | **Accepted** (B-8) |
+| D-06 | Seamless edit; reversal, versioning, lot replay and audit internal | **Accepted** (owner) |
+| D-07 | Manual export via Storage Access Framework | **Accepted** (B-11 #20); with the P4 export |
+| D-08 | minSdk 36 / compileSdk 37 / targetSdk 37; AGP 9.5.x | **Accepted** (owner); libraries verified (§5) |
+| D-09 | Chart time axis direction in Arabic | **Open — deferred to P7** (Q-07) |
+| D-10 | Digits setting independent of language | Engineering default |
+| D-11 | Build/emulator tests in GitHub Actions | **Accepted** (B-1) |
+| D-12 | External AI optional, last phase, suggestion-only | **Accepted** (B-11 #21) |
+| D-13 | Digital-asset accounting (lots; swap = disposal + acquisition; fee in kind = disposal; rewards = income) | **Accepted** (B-8) |
+| D-14 | Price/rate data; optional opt-in online feed | **Open — deferred to P6** (Q-05) |
+| D-15 | "Advanced view" toggle, default off | Engineering default (implements D-06) |
+| D-16 | `androidx.biometric` 1.4.0 | **Accepted** (B-11 #13) |
+| D-17 | Argon2id via `argon2kt` 1.6.0 + BouncyCastle fallback | **Accepted** (B-11 #12) |
+| D-18 | Room ↔ SQLCipher route by P3 spike | **Accepted** (B-11 #14) |
+| **D-19** | **FX management-accounting policy + monetary precision model** (`05_…` §5, §6a) | **Conditionally accepted (B-7). Final owner approval pending.** Required before P1, because `:core:money` implements it |
+| **D-20** | **P4 passphrase export/import** (`14_…` §8): 6 words, Argon2id 256 MiB benchmarked, staged restore, no Keystore or Block Store | **Accepted** (owner P4 conditions incorporated); Argon2id `t` set by the P4 device benchmark |
+
+Clarifications that B-11 required (now documented):
+- **Item 5:** balanced entries are guaranteed by the DRAFT→POSTED transition, verified on the documented SQL, 16/16 cases (`02_…` §4.2).
+- **Item 11:** the passphrase key path needs no original device, Keystore or Block Store (`14_…` §8.1).
 
 ## 5. D-08 verification results (security-library compatibility)
 
@@ -115,23 +124,33 @@
 | F-3 | Revision 1 changes the *design* behind 23 existing requirements (digital assets, seamless edit, recovery slots, minSdk 36). | References and planned verification updated |
 | F-4 | **Conflict found and fixed:** INV-05 allowed only fee line 5920 in a transfer, but W-24 (BTC between own wallets) needs a network-fee line and the gain/loss on the fee quantity. A literal implementation would have rejected a valid entry. | INV-05 widened, fee quantity only (`04_…`) |
 | F-5 | Interpretations recorded (not conflicts): "Android BiometricPrompt" is met by the `androidx.biometric` wrapper (D-16). "Keys protected by Android Keystore" applies on-device; recovery slots that must open on a new phone cannot be Keystore-bound (D-03). Digital assets are "investment assets" for §2 and are not "cash equivalents" for §7 (Q-04). | Noted in the matrix |
-| F-6 | The file still refers to "the original MAHDI FINANCE master prompt" and "the approved project phases". Neither is defined in any document in the repository. | REQ-GOV-01 stays **BLOCKED** → Q-09 / Q-10 |
+| F-6 | The file refers to "the original MAHDI FINANCE master prompt" and "the approved project phases". | **Closed (Rev 2):** Q-09 closed by the owner; phases approved (Q-10). REQ-GOV-01 done |
 
-## 7. Questions requiring the owner's decision
+## 7. Owner questions — status *(Rev 2)*
 
-| ID | Question | Recommendation | Ref |
+| ID | Question | Status |
+|---|---|---|
+| Q-01 | Backup recovery option A / B / C / D | **Deferred to P8** (D-03). The P4 passphrase baseline is decided (D-20) |
+| Q-02 | Accept that Block Store allows restore with Google account + old screen lock? | **Deferred to P8** (D-03) |
+| Q-03 | Backup-passphrase reminder | **Deferred to P8** (D-03) |
+| Q-04 | Stablecoins in Available Cash by default? | **Deferred to P2/P6**. Default meanwhile: excluded (TD-045) |
+| Q-05 | Opt-in online price/rate feed; provider | **Deferred to P6** (D-14) |
+| Q-06 | On-chain/exchange auto-sync in v1? | **Answered: no** (B-11 #22) |
+| Q-07 | Chart time axis in Arabic | **Deferred to P7** (D-09) |
+| Q-08 | Accept minSdk 36 consequence (Android 16+ only) | **Answered: accepted** (B-11 #23) |
+| Q-09 | Earlier master prompt | **Closed** by the owner (`docs/spec/README.md`) |
+| Q-10 | Approve P0–P10 as the approved phases | **Answered: approved, option B** (export/import in P4) |
+
+## 8. Approval and Phase 1 readiness *(Rev 2)*
+
+**Mandatory before Phase 1:**
+
+| # | Item | Owner | Status |
 |---|---|---|---|
-| Q-01 | Backup recovery option A / B / C / D | **B** (backup password + Block Store; Recovery Key optional) | `14_…` §4 |
-| Q-02 | Accept that with Block Store, Google account + old screen lock can restore backups without the app PIN? | Accept with theft protection on; otherwise Option D | `14_…` §2 M3 |
-| Q-03 | Backup-password reminder: off / every 6 months | Every 6 months, dismissible | `14_…` §2 M2 |
-| Q-04 | Should stablecoins (USDT) count toward Available Cash by default? | No; per-account opt-in | `13_…` §6 |
-| Q-05 | Allow an opt-in online price/rate feed? Provider? | Allow, opt-in; provider chosen at P6 with privacy review | D-14 |
-| Q-06 | On-chain/exchange auto-sync in v1? | No (manual/CSV) | A-07 |
-| Q-07 | Chart time axis in Arabic: right→left or left→right? | Your preference | D-09 |
-| Q-08 | Confirm the minSdk 36 consequence: no install on phones below Android 16 (e.g. family members' phones) | Accept for personal use | R-14 |
-| Q-09 | Is there an earlier, longer master prompt (the one the addendum "supplements")? If yes, add it as `docs/spec/MASTER_PROMPT_ORIGINAL.md` | If none exists, say so; the addendum and your decisions become the full specification | §6 F-6 |
-| Q-10 | No source defines "the approved project phases": approve the proposed P0–P10 plan as those phases | Approve | `11_…` |
+| 1 | Final approval of D-19: precision model (`05_…` §5) and FX policy (`05_…` §6a) | Owner decision | **Pending** |
+| 2 | Repository made private (B-2) | Owner action in GitHub Settings (the API change was refused by the proxy, HTTP 403) | **Pending** |
+| 3 | `main` created from the approved Phase 0 commit (B-3); set as default branch and protected | Assistant creates `main` after item 1; owner sets default/protection | Waiting on item 1 |
 
-## 8. Approval
-
-Implementation starts only after you approve Revision 1. Items that can be approved now are D-01, D-02, D-05, D-07, D-10–D-13 and D-15–D-18. The open items (D-03, D-09, D-14, Q-04…Q-06, Q-08) can be answered now, or deferred to the phase that needs them (P6 for D-14, Q-04 and Q-05; P8 for D-03), at your choice.
+**Not blocking Phase 1:**
+- the release signing key (B-4), needed by the end of P1;
+- items deferred by the owner to later phases: D-02 and D-03 additions (P8), D-09 (P7), D-14 and Q-05 (P6), Q-04 (P2/P6).

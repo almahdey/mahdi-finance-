@@ -115,7 +115,7 @@ Priority: **M** = MVP (must ship in v1) · **S** = should ship in v1 · **O** = 
 | S-70 | Backup & restore | Status, last verified backup, recovery-methods status (D-03), manual backup, schedule, Drive connect/disconnect, version list | backup | M | 8 |
 | S-71 | Restore preview | Archive metadata, counts, date, conflict analysis | backup | M | 8 |
 | S-72 | Restore confirmation | Typed confirmation when local is newer; snapshot notice | backup | M | 8 |
-| S-73 | Recovery methods setup | Per D-03: backup password (with strength meter and suggested passphrase), Block Store toggle (if verified), optional Recovery Key (one-time display + re-entry check) | backup | M | 8 |
+| S-73 | Recovery methods setup | **P4 (D-20):** backup passphrase, either generated as 6 words (default) or custom per `14_…` §8.3, with re-entry and an immediate test-unwrap. **P8 (D-03):** Block Store toggle (if verified), optional Recovery Key (one-time display + re-entry check) | backup | M | 4/8 |
 | S-80 | Security | Biometric on/off, auto-lock timer, lock on screen-off, screenshots allowed, change PIN, rotate DB key | security | M | 3 |
 | S-85 | Settings | Language, digits, reporting currency, display decimals, available-cash horizon, chart direction, **Advanced view** (accounting details, default off), animations | settings | M | 4 |
 | S-90 | Privacy & AI | What leaves the device (Drive backups encrypted; AI off by default), AI provider config, data preview | settings | M (privacy) / O (AI) | 9 |

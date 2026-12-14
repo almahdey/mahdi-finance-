@@ -100,18 +100,45 @@ These assumptions are editable and stored in `forecast_assumption`.
 - Never placed in the hero slot, never summed with actual metrics, never exported as a balance.
 - Each forecast lists its assumptions and source items. This is a §8 requirement too.
 
-## 5. Monetary precision (§3)
+## 5. Monetary precision model (§3) — one model for every value *(Rev 2, B-7)*
 
-| Rule | Implementation |
-|---|---|
-| Digital-asset quantities | `AssetQuantity(atomic: BigInteger, asset)` stored as an integer string of atomic units (BTC 8, ETH 18 decimals). It is a separate type from `Money`. See `13_…` §2. |
-| No Float/Double for money | `Money(amountMinor: Long, currency: CurrencyCode)`. Detekt rule forbids `Float`, `Double`, `toFloat()`, `toDouble()` and `kotlin.math` in `:core:money`, `:core:ledger`, `:core:reporting`, `:core:data`. A CI grep double-checks. The only allowed boundary is the chart adapter in `:core:designsystem`, which converts already-computed values to `Float` for pixel positions. Those values are never fed back or stored. |
-| Exact arithmetic | Long addition/subtraction uses `Math.addExact` (overflow throws). Multiplication by rates/quantities goes through `BigDecimal` with an explicit `MathContext.DECIMAL128` and an explicit final scale. |
-| Currency-specific precision | `currency.exponent` (ISO 4217: IQD 3, KWD 3, USD 2, JPY 0). Immutable once used. Display decimals are a separate preference. |
-| Rounding | Conversions: `HALF_EVEN` (banker's rounding) to the target exponent. Splits (e.g. an amount divided across sessions or installments): largest-remainder method, so parts always sum exactly to the whole. |
-| Rounding residue in multi-line conversions | If converting each line separately creates a 1-minor-unit book imbalance, the engine adds a rounding line to 4400/5940 marked `ROUNDING` (rare; tested). |
-| Parsing user input | Locale-aware parsing (Arabic-Indic and Western digits, `٫` and `.` decimal separators) straight to `BigDecimal`, then validated against the currency exponent. Too many decimals is a validation error, not silently rounded. |
-| SQL aggregation | `SUM()` on INTEGER columns only. `AVG()` and `total()` are forbidden on money (they return floating point). |
+**Principle.** Every stored money value is an **integer count of the currency's minor unit**. The minor-unit exponent comes from `currency.exponent` (ISO 4217): IQD 3 (1 fils = 0.001 IQD), USD 2 (1 cent). "IQD to three decimals" and "IQD as `Long` minor units" are the same thing: a `Long` count of fils. There is no second representation.
+
+| Value | Kotlin type | SQLite storage | Precision | Rounding rule |
+|---|---|---|---|---|
+| Journal amount (transaction currency) | `Money(amountMinor: Long, currency)` | `journal_line.amount_minor INTEGER` | Currency exponent (IQD 3, USD 2) | None. User input with more decimals than the exponent is a validation error, never rounded silently |
+| Functional (book) value, IQD | `Money(Long, IQD)` | `journal_line.book_amount_minor INTEGER` (fils) | 1 fils | `HALF_EVEN`, **exactly once**, when the value is created; frozen afterwards |
+| Digital-asset quantity | `AssetQuantity(atomic: BigInteger)` | `quantity_atomic TEXT` | Asset decimals (BTC 8, ETH 18) | None; exact integers |
+| FX rate / asset price | `BigDecimal` (exact) | `TEXT`, canonical decimal | ≤ 10 fractional digits, ≤ 30 significant digits | Entered rates stored exactly. A deal-derived rate (IQD paid ÷ foreign received) is stored to 10 decimals `HALF_EVEN` and is **informational only** |
+| Intermediate results | `BigDecimal` multiply (exact, no `MathContext`); `BigInteger` rational division | Never stored | Unbounded | No intermediate rounding. The only division is carrying relief (§6a), done as an exact rational and rounded once |
+| Display | Formatted string | Never stored | Preference: IQD 0 decimals (default), USD 2, BTC 8, ETH 6 (full precision in details) | `HALF_EVEN` applied to the exact stored value. A total is **round(exact sum)**, never a sum of rounded lines |
+
+**Authoritative value.** `book_amount_minor` is authoritative; `rate` is metadata. When both legs of a deal are known, the book value is the actual IQD amount paid or received, not `amount × rate`.
+
+**Conversion formula.** `book_minor = HALF_EVEN( amount_minor × rate × 10^(book_exp − amount_exp) )`, computed exactly, then rounded once.
+
+**Overflow.** `Long` holds ±9.22 × 10¹⁸ fils, about 9.2 × 10¹⁵ IQD. Additions use `Math.addExact`, which throws on overflow and never wraps. Products are never computed in `Long`.
+
+**Rounding residue in multi-line conversions.** If converting each line separately leaves a book difference of a few fils, the engine adds a `ROUNDING` line to 4400/5940. Its size is bounded by ⌈(lines − 1)/2⌉ fils.
+
+**SQL aggregation.** `SUM()` is allowed on INTEGER columns only. `AVG()` and `total()` are forbidden on money, because they return floating point.
+
+**Parsing user input.** Locale-aware: Arabic-Indic or Western digits, `٫` or `.` as the decimal separator. Input goes straight to `BigDecimal`, then is validated against the exponent.
+
+**No Float/Double.** A Detekt rule and a CI grep forbid `Float` and `Double` in `:core:money`, `:core:ledger`, `:core:reporting` and `:core:data`. The only exception is the chart adapter, which converts already-computed values to pixels and never feeds them back.
+
+### 5.1 Numerical examples (recomputed with exact rational arithmetic)
+
+| # | Case | Computation | Stored | Displayed |
+|---|---|---|---|---|
+| P-1 | USD 126.00 at 1,310 | 12,600 cents × 1,310 × 10 = 165,060,000 (exact) | 165,060,000 fils | 165,060 IQD |
+| P-2 | USD 0.01 at 1,309.6667 | 1 × 1,309.6667 × 10 = 13,096.667 → `HALF_EVEN` | 13,097 fils | 13 IQD |
+| P-3 | Tie: USD 0.05 at 1,310.05 | 5 × 1,310.05 × 10 = 65,502.5 → tie goes to the even neighbour | 65,502 fils | 66 IQD (display rounds the exact 65.502) |
+| P-4 | Deal: USD 333.33 bought for 440,000 IQD | Book = the actual IQD paid | 440,000,000 fils; rate 1,320.0132001320 (informational) | 440,000 IQD |
+| P-5 | ETH 0.07 at USD 3,000, rate 1,300 | 7×10¹⁶ wei × 3,000 × 1,300 × 1,000 ÷ 10¹⁸ = 273,000,000 (exact) | Valuation only | 273,000 IQD |
+| P-6 | Report lines 10.600 + 20.600 + 30.600 IQD | Lines display 11, 21, 31 (they add to 63); exact total 61.800 | Unchanged | Total **62** (round of the exact sum) |
+
+Carrying relief with a non-terminating ratio (P-7) is in §6a.
 
 ## 6. Exchange rates (§3)
 
@@ -126,3 +153,61 @@ These assumptions are editable and stored in `forecast_assumption`.
 | Online rate sources | **Default: none.** Rates are manual or captured from transactions, which matches offline-first. CSV import is planned. An optional, **opt-in** online feed for FX rates and asset prices (D-14, provider undecided — Q-05) sends only public symbols and is documented in privacy settings. |
 
 **Clarification — valuation vs. history:** valuing a USD balance at today's rate for Net Worth is **not** a recalculation of history. The transaction keeps its original book value (shown in the income statement and journal). The current balance is *valued* at the as-of rate, and the difference is reported as unrealized FX. If foreign holdings were never revalued, Net Worth would be wrong whenever rates move, so both views are kept, clearly labelled.
+
+## 6a. FX management-accounting policy (D-19, owner B-7)
+
+**Status of this policy.** This is MAHDI FINANCE's internal **management-accounting policy for personal finance**. It uses IAS 21 concepts: transaction-date rates, and the split between realized and unrealized differences. It is **not** a claim of IAS 21 compliance; that would need a separate standards review. One known difference: IAS 21 recognizes exchange differences on monetary items in profit or loss at each reporting date, whereas this policy shows unrealized differences for display only.
+
+| # | Rule |
+|---|---|
+| FX-1 | Each journal line freezes the original currency and amount, the rate, and the book value in fils (§5) |
+| FX-2 | **Rate source.** Conversions use the actual deal amounts. Everything else uses the latest stored rate with `rate_date ≤ transaction date`. A missing rate blocks posting with a plain-language prompt |
+| FX-3 | Foreign-currency income and expenses are recognized at the transaction-date rate |
+| FX-4 | **Foreign-currency cash, bank and wallet accounts** are carried at a **weighted-average book value per account**. An outflow relieves `HALF_EVEN(book_balance × amount_out ÷ foreign_balance)`, computed as an exact rational and rounded once. An outflow that empties the account relieves the **entire remaining book value** |
+| FX-5 | The difference between the relieved book value and the transaction-date value of the other side is **realized FX**: 4400 gain, 5940 loss, on an explicit line |
+| FX-6 | A same-currency transfer between own accounts moves the relieved book value unchanged, with no FX line. This satisfies REQ-ACC-14 |
+| FX-7 | Open items (receivables, advances, loans) are relieved at their historical carrying value (W-15). The realized difference goes to 4400/5940 |
+| FX-8 | **Unrealized FX** = foreign balance × as-of rate − book value. It is computed for display, Net Worth (market) and reports, and **never posted** (TD-009) |
+| FX-9 | Editing or deleting an earlier foreign-currency transaction replays the later reliefs of that account (D-06 cascade, INV-15) |
+| FX-10 | Cash-flow statement: 4400/5940 lines that sit beside cash lines are shown as "Effect of exchange-rate changes" (`04_…` cash-flow rules) |
+
+No average rate is ever stored. The account's state is the pair (foreign balance in minor units, book balance in fils), so there is nothing to drift.
+
+### Worked example G-09 (book IQD; accounts USD Cash and USD Bank)
+
+| # | Event | Entry | USD Cash afterwards (USD / book) |
+|---|---|---|---|
+| E1 | Buy USD 1,000.00 with IQD, deal 1,320 | Dr USD Cash 1,320,000.000 / Cr IQD Cash 1,320,000.000 | 1,000.00 / 1,320,000.000 |
+| E2 | Receive USD 1,000.00 income at 1,300 | Dr USD Cash 1,300,000.000 / Cr Income 1,300,000.000 | 2,000.00 / 2,620,000.000 |
+| E3 | Pay a USD 400.00 expense, rate 1,300 | Dr Expense 520,000.000; Dr 5940 4,000.000 / Cr USD Cash 524,000.000 | 1,600.00 / 2,096,000.000 |
+| E4 | Sell USD 600.00 for IQD, deal 1,330 | Dr IQD Cash 798,000.000 / Cr USD Cash 786,000.000; Cr 4400 12,000.000 | 1,000.00 / 1,310,000.000 |
+| E5 | Move USD 300.00 Cash → Bank | Dr USD Bank 393,000.000 / Cr USD Cash 393,000.000 (no FX) | 700.00 / 917,000.000 |
+| E6 | Valuation at 1,340 (not posted) | Unrealized: Cash 938,000 − 917,000 = **+21,000**; Bank 402,000 − 393,000 = **+9,000** | unchanged |
+| E7 | Pay a USD 700.00 expense, rate 1,325 (empties Cash) | Dr Expense 927,500.000 / Cr USD Cash 917,000.000 (all remaining); Cr 4400 10,500.000 | 0.00 / **0.000** |
+
+Realized FX on USD Cash = −4,000 + 12,000 + 10,500 = **+18,500**.
+
+The rejected alternative (spot rate on both sides) leaves USD Cash at 0 USD with a phantom book value of **−24,500**, and records no FX in profit or loss. The two methods differ by exactly 18,500: the −24,500 residual plus 6,000 of extra Bank book value (399,000 versus 393,000).
+
+### P-7 — relief with a non-terminating ratio
+
+A USD account receives 1,000.00 at 1,320 (1,320,000.000) and 700.00 at 1,305 (913,500.000). It now holds 170,000 cents with a book value of 2,233,500,000 fils.
+
+| Step | Computation | Result |
+|---|---|---|
+| Pay USD 333.33 of expense, rate 1,300 | Relief = 2,233,500,000 × 33,333 ÷ 170,000 = 437,936,797.0588… | **437,936,797 fils**. Expense 433,329,000; FX loss 4,607,797 fils (4,607.797 IQD) |
+| Pay the remaining USD 1,366.67, rate 1,310 (empties the account) | Relieve everything left: 2,233,500,000 − 437,936,797 | **1,795,563,203 fils**. Value 1,790,337,700; FX loss 5,225,503 fils |
+| Reconciliation | Σ reliefs = 2,233,500,000 = Σ inflow book. Σ realized FX = −9,833,300 fils = Σ outflow values − Σ inflow book | Exact; the account ends at 0 / 0 |
+
+### Reconciliation tests (`10_…` §3)
+
+| Test | Assertion |
+|---|---|
+| TFX-01 | For random amounts, exponents (0/2/3/8/18) and rates up to 10 decimals, the stored book value equals an independent `BigInteger`-rational `HALF_EVEN` reference |
+| TFX-02 | Every POSTED entry balances in book currency to the fils. Single-currency entries also balance in their own currency (trigger T1) |
+| TFX-03 | Carrying conservation per foreign account: book balance = Σ inflow book − Σ reliefs; a foreign balance of 0 implies a book balance of exactly 0 |
+| TFX-04 | Closed position: Σ realized FX = Σ outflow values − Σ inflow book (G-09: +18,500; P-7: −9,833.300) |
+| TFX-05 | Trial balance: Σ of all book balances = 0 at any date; Book Net Worth = equity + Σ(income − expense) |
+| TFX-06 | Display never changes stored values; report totals = round(exact sum) (P-6) |
+| TFX-07 | Overflow: 10¹² IQD, 10,000 ETH (10²² wei) and prices up to 10⁷ USD give exact results; any `Long` overflow throws |
+| TFX-08 | Replay determinism: editing E2 and replaying gives byte-identical results to entering the corrected history from scratch |

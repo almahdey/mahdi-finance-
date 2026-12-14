@@ -10,7 +10,7 @@ A native Android personal-finance app:
 
 Target: Android 16+ (minSdk 36, target 37). Reference device: Galaxy S25 Ultra on Android 17.
 
-**Status:** Phase 0 Revision 1 (engineering blueprint) delivered and awaiting approval. No application code yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
+**Status:** Phase 0 Revision 2 (engineering blueprint) delivered. One owner approval is pending before Phase 1 (D-19 final). No application code yet. See [PROJECT_STATUS.md](PROJECT_STATUS.md).
 
 ## Documents
 

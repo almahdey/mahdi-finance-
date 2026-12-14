@@ -125,23 +125,76 @@ Internals (engine side, see `04_…` W-20): reversal + replacement, cascade repl
 | Iconography | One consistent outlined set; direction-aware mirroring in RTL |
 | Empty states | Illustrated, with a single primary action ("Add your first account"), never fake numbers |
 
-## 6. Performance budgets (REQ-UX-03)
+## 6. Performance budgets (REQ-UX-03) *(Rev 2, owner B-10)*
 
-Measured on the **owner's Galaxy S25 Ultra** (release build, Baseline Profile installed). CI emulator numbers are indicative only.
+The interaction targets are unchanged. Each one now belongs to exactly one of three layers, because they measure different things and fail for different reasons.
 
-| Interaction | Budget |
+### 6.1 Layer A: UI response latency (gate)
+
+This is the time from the input event (finger lift) to the end of the first frame that shows the result. No cryptography and no database open happen inside this window; the app is already unlocked.
+
+| Interaction | Budget (median) |
 |---|---|
-| Cold start → lock screen visible | ≤ 600 ms |
-| Successful biometric → dashboard fully rendered | ≤ 700 ms |
-| PIN unlock (incl. Argon2id ~300–700 ms) → dashboard | ≤ 1.2 s |
 | Tab switch | ≤ 100 ms |
-| Quick Add sheet open | ≤ 150 ms |
-| Save → dashboard updated | ≤ 200 ms |
-| Search results (50k transactions) | ≤ 100 ms |
-| Scrolling and animations | 120 fps target; < 1% janky frames (JankStats / Macrobenchmark `FrameTimingMetric`) |
+| Quick Add sheet open (keypad focused) | ≤ 150 ms |
+| Save → dashboard figures updated (includes the DB write transaction) | ≤ 200 ms |
+| Search results (50k transactions, FTS) | ≤ 100 ms |
+| Scrolling and animations | 120 fps target; < 1% janky frames |
 
-Engineering means:
+**How it is measured**
+- Start: the `deliverInputEvent` slice of the tap in the Perfetto system trace.
+- End: the end of the first RenderThread `DrawFrame` after the app trace marker `MF:<interaction>:ready`. The marker is emitted when the target state is composed; for Save it is emitted after the DB commit.
+- Jank is measured with Macrobenchmark `FrameTimingMetric`, using `frameOverrunMs` > 0.
 
+### 6.2 Layer B: initialization (gate)
+
+This covers process start, key derivation, the Keystore, the database open and the first query. Here cryptographic and I/O work is part of the measured time on purpose.
+
+| Path | Budget (median) | Start → end |
+|---|---|---|
+| Cold start → lock screen visible | ≤ 600 ms | Process start → `timeToInitialDisplay` (Macrobenchmark `StartupTimingMetric`, `StartupMode.COLD`) |
+| Biometric → dashboard fully rendered | ≤ 700 ms | `onAuthenticationSucceeded` → `reportFullyDrawn` |
+| PIN → dashboard fully rendered | ≤ 1.2 s | Last PIN digit → `reportFullyDrawn` |
+
+**Diagnostic component timings.** These are recorded every run but are **not gates**. Each is a trace section, so a missed budget can be traced to its cause:
+
+| Section | What it covers |
+|---|---|
+| `MF:kdf.pin` | Argon2id PIN derivation, calibrated to 300–700 ms on device (`07_…` §5). Container reference for 64 MiB, t=3: 153–183 ms median (TEST_REPORT E-23) |
+| `MF:keystore.unwrap` | Keystore unwrap |
+| `MF:db.open` | SQLCipher open with the raw key, up to the first page read |
+| `MF:dash.query` | First dashboard query |
+| `MF:dash.compose` | First composition of the dashboard |
+
+The component sums are reported beside the end-to-end figure. Component budgets are set at P3, from the first device measurement.
+
+The backup-passphrase KDF (256 MiB, about 1–3 s) runs **only** during export setup and restore, never at unlock. It is benchmarked separately (`14_…` §8.4).
+
+### 6.3 Layer C: end-to-end task completion
+
+| Measure | Status | Method |
+|---|---|---|
+| Step count per task (§2) | **Gate** | Scripted UI test with a tap/screen counter; the result is deterministic |
+| Scripted system time per task | Recorded and trended; not a gate | A UiAutomator script performs the §2 task with no think time. The figure is the sum of system latency only |
+| Human time on task | Supplementary | Usability sessions (§7) |
+
+### 6.4 Reproducible benchmark protocol: S25 Ultra release build
+
+| Item | Fixed setting |
+|---|---|
+| Build | `benchmark` variant: release code path (R8 full mode, minified, non-debuggable, `profileable`), Baseline and Startup Profile installed. Gate runs use `CompilationMode.Partial(BaselineProfileMode.Require)`; one informative run uses `CompilationMode.None` |
+| Dataset | A deterministic generator with a fixed seed: 50,000 transactions over 5 years, 12 accounts, IQD/USD, BTC/ETH, 40 categories, 2 employers. The generator version and the SHA-256 of its canonical output are recorded |
+| Device record | Model, One UI/Android build, security patch, app commit SHA, battery % and temperature at start |
+| Device state | Reboot, then 5 min idle. Airplane mode, plus Wi-Fi only if ADB over Wi-Fi is used. Power saving off; performance profile "Standard"; refresh rate "Adaptive"; brightness fixed; other apps force-stopped; battery ≥ 50% |
+| Thermal | Before each iteration, wait until `PowerManager.currentThermalStatus == NONE` and battery temperature is < 35 °C |
+| Runs | 1 warm-up (discarded) + **10 iterations** per scenario |
+| Statistic | **Gate = median ≤ budget.** P90, min and max are reported. A P90 above 1.5× the budget is flagged for investigation; it is not a gate |
+| Primary runner | Jetpack Macrobenchmark from a computer over USB or wireless ADB. The output JSON and Perfetto traces are committed under `benchmarks/<phase>/` |
+| Fallback (no computer) | The owner performs the scripted scenarios by hand while on-device System Tracing (Developer options) records Perfetto traces. Because the app's `MF:` markers bound every measurement, human pacing does not affect Layer A or B values. The traces are analysed by the same `trace_processor` script |
+| Biometric path | Cannot be automated on a real sensor. It is always measured with the fallback method: 10 real unlocks |
+| CI emulator | Runs the same scenarios as a regression signal (> 20% slower than the previous run triggers an investigation). The numbers are **never** used as gate evidence |
+
+**Engineering means**
 - Baseline Profiles and R8 full mode.
 - Immutable UI state.
 - Compose stability checks (compiler reports in CI).
@@ -149,17 +202,31 @@ Engineering means:
 - Balance caches (`02_…`).
 - No work on the main thread over 4 ms (StrictMode in debug).
 
-## 7. Usability verification (REQ-UX-04)
+## 7. Usability verification (REQ-UX-04) *(Rev 2)*
 
-- At the **P4, P5, P7 and P10 gates**: a 20-minute task session with the owner, plus 2–3 additional Arabic-speaking users when possible.
-- **Tasks:** log an expense, log a shift, record an employer payment with advance offset, transfer, buy BTC, edit a transaction, find last month's food spending, hide balances, customize the dashboard.
-- **Metrics** recorded in TEST_REPORT.md:
-  - task success;
-  - time on task, compared with the targets in §2;
-  - errors;
-  - **SUS score — target ≥ 80**;
+- **When:** at the P4, P5, P7 and P10 gates. Each is a 20-minute task session with the owner, plus 2–3 additional Arabic-speaking users when possible.
+- **Tasks:**
+  - log an expense;
+  - log a shift;
+  - record an employer payment with advance offset;
+  - transfer;
+  - buy BTC;
+  - edit a transaction;
+  - find last month's food spending;
+  - hide balances;
+  - customize the dashboard.
+- **Gate evidence** comes from objective checks only:
+  - the step counts of §2 (scripted, §6.3);
+  - Layer A and B budgets (§6.4);
+  - task completion without assistance;
+  - errors observed.
+- **Supplementary owner feedback.** This is recorded in TEST_REPORT.md but is not pass/fail:
+  - SUS questionnaire score;
+  - human time on task;
   - free comments.
-- A task that misses its target becomes a P-next backlog item before the gate can pass.
+
+  With 1–4 participants, SUS is a structured opinion, not a statistically valid measure. It is never reported as one, and it is used only to rank backlog items.
+- A task that fails, needs assistance, or misses its step target becomes a P-next backlog item before the gate can pass.
 
 ## 8. Plain-language glossary (default UI vocabulary)
 
@@ -184,8 +251,8 @@ Engineering means:
 |---|---|---|---|
 | REQ-UX-01 | Minimum-step targets of §2 | Step-count UI tests + usability sessions | P4–P6 |
 | REQ-UX-02 | Accounting details hidden by default; Advanced view toggle | UI test: no Dr/Cr/codes in default mode | P4 |
-| REQ-UX-03 | Performance budgets of §6 | Macrobenchmark (CI indicative) + S25 Ultra measurements | P1, P4, P10 |
-| REQ-UX-04 | Usability protocol, SUS ≥ 80 | Recorded sessions | P4, P5, P7, P10 |
+| REQ-UX-03 | Performance budgets of §6, split into UI latency / initialization / end-to-end layers | §6.4 protocol on the S25 Ultra `benchmark` build: median of 10 ≤ budget (CI indicative only) | P1, P3, P4, P10 |
+| REQ-UX-04 | Usability protocol (§7). Objective task checks gate; SUS is supplementary owner feedback | Recorded sessions + scripted step counts | P4, P5, P7, P10 |
 | REQ-UX-05 | Customizable dashboard: reorder, resize, add/remove, presets | UI tests | P4/P7 |
 | REQ-UX-06 | Motion system with reduce-motion support | Screenshot/animation tests at animator scale 0 and 1 | P1 |
 | REQ-UX-07 | Seamless edit (§4) | UI tests per edit case; audit-log assertions | P4–P6 |

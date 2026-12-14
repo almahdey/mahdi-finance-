@@ -32,7 +32,7 @@ Traditional investments (stocks, funds, gold, sukuk) use the same `asset` table 
 Rules:
 
 - **Input validation:** a quantity with more decimals than the asset's precision is rejected, not rounded. "0.000000001 BTC" is invalid because it is smaller than one satoshi.
-- **Value calculation:** `value = quantity × price × fx` in `BigDecimal` (MathContext DECIMAL128), then rounded **once**, `HALF_EVEN`, to the book currency exponent.
+- **Value calculation:** `value = quantity × price × fx` as an **exact** `BigDecimal` product (no `MathContext`, no intermediate rounding), then rounded **once**, `HALF_EVEN`, to the book currency exponent (`05_…` §5, D-19). *(Rev 2)*
 - **Prices** are decimal TEXT with up to 18 significant fraction digits, because low-priced tokens have prices like 0.00001234.
 - **Aggregation:** SQL never sums `quantity_atomic`; that is done in Kotlin with `BigInteger`. A per-account quantity cache, `asset_balance_cache.quantity_atomic TEXT`, is maintained transactionally and verified by a rebuild test.
 
@@ -63,6 +63,8 @@ Rules:
 ## 4. Accounting workflows for digital assets
 
 Book currency IQD; rates USD→IQD as stated. Lines show `[quantity asset | value-currency amount → book]`.
+
+Fiat legs follow the FX policy in `05_…` §6a. A USD outflow relieves the paying account's weighted-average book value. These examples assume that value equals the day's rate, so no FX line appears; otherwise the difference posts to 4400/5940. *(Rev 2)*
 
 ### W-21 Buy with fiat
 

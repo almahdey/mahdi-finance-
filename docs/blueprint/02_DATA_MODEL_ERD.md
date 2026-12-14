@@ -398,45 +398,86 @@ erDiagram
 | `work_session` | `status = 'COMPLETED'` ⇔ `accrual_entry_id IS NOT NULL` (trigger) |
 | `allocation` | `amount_minor > 0`. Allocations **never** reference journal tables. |
 
-### 4.2 Triggers (the last line of defence)
+### 4.2 Balance guarantee and triggers (the last line of defence) *(Rev 2, B-11 item 5)*
+
+**How a balanced entry is guaranteed when a transaction completes.** SQLite cannot defer a multi-row check to commit time, so the guarantee uses a **status transition** instead.
+
+1. `PostingService` (the only write path) opens **one** SQLite transaction (Room `withTransaction`).
+2. It inserts `journal_entry` with `status = 'DRAFT'`, then inserts the lines. While the entry is a DRAFT, intermediate states are legitimate: one line, unbalanced lines, edited lines. **No trigger checks balance at this stage.**
+3. It runs `UPDATE journal_entry SET status = 'POSTED'`. Trigger T1 checks the balance at this moment.
+4. It commits. If anything fails (validation, trigger abort, process death), the whole transaction rolls back and **no DRAFT or partial rows survive**. A seamless edit (mirror reversal, new entry, relinks, lot replay) is a single transaction of this kind.
+5. Reports and balance caches read **POSTED rows only**. At every unlock, a consistency job asserts that there are 0 DRAFT entries. Finding any is an integrity alert; by construction it should be impossible.
 
 ```sql
--- T1: an entry can only become POSTED if balanced in book currency and has ≥ 2 lines
+-- T0: entries are born DRAFT; nobody can insert an already-posted entry
+CREATE TRIGGER trg_entry_insert_draft_only
+BEFORE INSERT ON journal_entry WHEN NEW.status <> 'DRAFT'
+BEGIN SELECT RAISE(ABORT, 'LEDGER_POST_VIA_DRAFT_ONLY'); END;
+
+-- T1: DRAFT→POSTED only if ≥ 2 lines, balanced in book currency (fils), and,
+--     when all lines share one currency, balanced in that currency too
 CREATE TRIGGER trg_entry_post_balanced
 BEFORE UPDATE OF status ON journal_entry
 WHEN NEW.status = 'POSTED' AND OLD.status = 'DRAFT'
 BEGIN
-  SELECT RAISE(ABORT, 'LEDGER_UNBALANCED')
-  WHERE (SELECT COALESCE(SUM(CASE side WHEN 'D' THEN book_amount_minor
-                                       ELSE -book_amount_minor END), 0)
-         FROM journal_line WHERE entry_id = NEW.id) <> 0
-     OR (SELECT COUNT(*) FROM journal_line WHERE entry_id = NEW.id) < 2;
+  SELECT RAISE(ABORT, 'LEDGER_UNBALANCED') WHERE
+     (SELECT COALESCE(SUM(CASE side WHEN 'D' THEN book_amount_minor ELSE -book_amount_minor END), 0)
+        FROM journal_line WHERE entry_id = NEW.id) <> 0
+  OR (SELECT COUNT(*) FROM journal_line WHERE entry_id = NEW.id) < 2
+  OR ((SELECT COUNT(DISTINCT currency_code) FROM journal_line WHERE entry_id = NEW.id) = 1
+      AND (SELECT SUM(CASE side WHEN 'D' THEN amount_minor ELSE -amount_minor END)
+             FROM journal_line WHERE entry_id = NEW.id) <> 0);
 END;
 
--- T2: posted entries are immutable
-CREATE TRIGGER trg_entry_immutable
-BEFORE UPDATE ON journal_entry
-WHEN OLD.status = 'POSTED'
+-- T2: posted entries are immutable (no update, no un-posting, no delete)
+CREATE TRIGGER trg_entry_immutable BEFORE UPDATE ON journal_entry WHEN OLD.status = 'POSTED'
+BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
+CREATE TRIGGER trg_entry_no_delete BEFORE DELETE ON journal_entry WHEN OLD.status = 'POSTED'
 BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
 
-CREATE TRIGGER trg_line_no_update
-BEFORE UPDATE ON journal_line
+-- T3: lines of posted entries cannot be changed, deleted, added, or moved in
+CREATE TRIGGER trg_line_no_update BEFORE UPDATE ON journal_line
+WHEN (SELECT status FROM journal_entry WHERE id = OLD.entry_id) = 'POSTED'
+  OR (SELECT status FROM journal_entry WHERE id = NEW.entry_id) = 'POSTED'
+BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
+CREATE TRIGGER trg_line_no_delete BEFORE DELETE ON journal_line
 WHEN (SELECT status FROM journal_entry WHERE id = OLD.entry_id) = 'POSTED'
 BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
-
-CREATE TRIGGER trg_line_no_delete
-BEFORE DELETE ON journal_line
-WHEN (SELECT status FROM journal_entry WHERE id = OLD.entry_id) = 'POSTED'
-BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
-
-CREATE TRIGGER trg_line_no_insert_into_posted
-BEFORE INSERT ON journal_line
+CREATE TRIGGER trg_line_no_insert_into_posted BEFORE INSERT ON journal_line
 WHEN (SELECT status FROM journal_entry WHERE id = NEW.entry_id) = 'POSTED'
 BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
+
+-- T4: a line in the book currency carries identical amount and book value (§4.1),
+--     on insert and on any later update of a DRAFT line
+CREATE TRIGGER trg_line_book_ccy_identity BEFORE INSERT ON journal_line
+WHEN NEW.currency_code = (SELECT value FROM meta WHERE key = 'book_currency')
+ AND NEW.amount_minor <> NEW.book_amount_minor
+BEGIN SELECT RAISE(ABORT, 'LEDGER_BOOK_CCY_MISMATCH'); END;
+CREATE TRIGGER trg_line_book_ccy_identity_upd BEFORE UPDATE ON journal_line
+WHEN NEW.currency_code = (SELECT value FROM meta WHERE key = 'book_currency')
+ AND NEW.amount_minor <> NEW.book_amount_minor
+BEGIN SELECT RAISE(ABORT, 'LEDGER_BOOK_CCY_MISMATCH'); END;
 ```
 
-- **T1 caveat:** the per-transaction-currency balance (single-currency entries must also balance in their own currency) is checked by the engine and by a nightly/at-unlock consistency job, not by this trigger, to keep the trigger simple.
-- **Reversal = new entry.** "Unposting" never happens. `trg_entry_immutable` also blocks DRAFT→POSTED→DRAFT round trips.
+Column constraints: `amount_minor > 0`, `book_amount_minor >= 0`, `side IN ('D','C')`, `status IN ('DRAFT','POSTED')`.
+
+**Verified (TEST_REPORT E-22).** A script extracted the SQL block above **from this file** and ran it in SQLite 3.53.1 against 16 cases (TDB-01…12 of `10_…` §4a, several with a/b variants). Result: **16/16 pass**. Every rejected case was also checked to leave the tables unchanged.
+
+| Case | Outcome |
+|---|---|
+| Intermediate DRAFT writes, including unbalanced and edited lines | Allowed |
+| Balanced post | Committed |
+| Multi-currency entry with an FX line | Posted |
+| Insert directly as POSTED | Rejected |
+| Unbalanced book post; single-line post; single-currency imbalance | Rejected |
+| Update, delete or insert into a posted entry's lines; move a draft line into a posted entry | Rejected |
+| Un-post an entry; delete a posted entry | Rejected |
+| Book-currency line with amount ≠ book value, on insert or on update of a DRAFT line | Rejected |
+| After all rollbacks | 0 DRAFT rows remain |
+
+The same tests become raw-SQL instrumented tests against SQLCipher in P3 (TDB-01…12).
+
+- **Reversal = new entry.** "Unposting" never happens.
 
 ### 4.3 Derived states (computed, never stored as truth)
 

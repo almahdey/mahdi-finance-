@@ -160,6 +160,13 @@ sequenceDiagram
 
 ## 6. Manual export to user-accessible Drive files (§5, decision D-07)
 
+> **Rev 2 (Q-10 option B, D-20).** The encrypted `.mfbk` export/import with the **passphrase slot only** is delivered in **P4**. It uses the format of §2, the key path and staged restore of `14_…` §8, and the gate tests TBK-17…23.
+>
+> P8 adds the following on top of the same format, without changing it:
+> - Drive upload;
+> - scheduled backup (D-02);
+> - optional Block Store and Recovery Key methods (D-03).
+
 - "Export…" opens the system file picker (`ACTION_CREATE_DOCUMENT`). The user can choose **Google Drive** (via the Drive app's document provider), Downloads, a USB drive, etc. No additional OAuth scope.
 - Formats:
   1. **Encrypted backup `.mfbk`** — restorable with "Restore from file".

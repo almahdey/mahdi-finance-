@@ -6,7 +6,8 @@
 |---|---|
 | `docs/spec/ADDENDUM_v1.0.md` (section numbers in the "§" column) | REQ-PLT, UI, I18N, STO, ACC, PRC, SEC, DRV, NAV, POS, INT, GOV, DEL |
 | `docs/spec/MASTER_PROMPT.md` — **same text as the addendum** (`docs/spec/README.md`) | none new; clause audit in §0 |
-| `docs/spec/OWNER_DECISIONS_2026-12-14.md` | REQ-OWN (§11) and REQ-UX (§12) |
+| `docs/spec/OWNER_DECISIONS_2026-12-14.md` | REQ-OWN-01…16 (§11) and REQ-UX (§12) |
+| `docs/spec/OWNER_DECISIONS_2026-12-14_GATES.md` *(Rev 2)* | REQ-OWN-17…36 (§11) |
 
 **Status legend**
 
@@ -19,7 +20,7 @@
 | PENDING | Awaiting a product-owner action |
 | BLOCKED | Cannot proceed; reason stated |
 
-> As of 2026-12-14 (Phase 0 Revision 1) **no product requirement is IMPLEMENTED or VERIFIED.** No application code exists yet.
+> As of 2026-12-14 (Phase 0 Revision 2) **no product requirement is IMPLEMENTED or VERIFIED.** No application code exists yet.
 
 **Abbreviations** for design references (files in `docs/blueprint/`):
 
@@ -31,7 +32,7 @@
 | `WF` | 04 | `INT` | 09 | `REC` | 14 |
 | `POS` | 05 | `TST` | 10 | | |
 
-*(Rev 1)* marks a row whose design or verification changed in Revision 1.
+*(Rev 1)* / *(Rev 2)* mark rows whose design or verification changed in that revision.
 
 ## 0. Master prompt clause audit (2026-12-14)
 
@@ -50,7 +51,7 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | 9 Governance | Approved phases; 10 deliverables; approval; 4 files; mapping; no false claims | GOV-01…06 | 0 |
 | 10 Final delivery | APK; 6 deliverables; verify build/install; no fabricated reports; "begin with Phase 0" | DEL-01…09, GOV-03 | 0 |
 
-**Result:** no gaps. Two items remain open: REQ-GOV-01 (no source defines the phases) and the earlier "original master prompt" the file mentions (Q-09).
+**Result:** no gaps. *(Rev 2)* Both former open items are closed: REQ-GOV-01 is done (phases approved, Q-10), and Q-09 was closed by the owner.
 
 **Conflict found during the audit and fixed:** INV-05 versus W-24 (fee on a digital-asset transfer). See ACC-14.
 
@@ -94,14 +95,14 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ-ACC-12 | Sale removes carrying value; realized gain/loss recognized separately | 2 | WF W-10; *(Rev 1)* DA W-22 (sell), W-23 (swap = disposal), W-24/W-25 (fee or spend = disposal) | Lot matcher FIFO/AVG on `quantity_atomic` | INV-10; G-02 (36,440 / 31,175); G-07 (20,034 / 10,672) | P2/P6 | DESIGNED |
 | REQ-ACC-13 | Unrealized valuation distinct from cash returns and realized gains | 2 | WF W-11, W-12; ARCH P5; *(Rev 1)* DA §3 valuation example | Valuation in `:core:reporting` from `asset_price`, never posted | Test: valuation changes create no journal rows; S-25 three-column test; INV-12 | P2/P6 | DESIGNED |
 | REQ-ACC-14 | Transfers between owned accounts create no income/expense | 2 | WF W-13; COA §5; *(Rev 1)* DA W-24; INV-05 widened to allow the fee line and the gain/loss on the **fee quantity only** | Posting matrix | INV-05; rejection test (income line on moved quantity rejected) | P2 | DESIGNED |
-| REQ-ACC-15 | Every journal entry balances | 2 | WF INV-01; ERD §4.2 trigger T1; *(Rev 1)* INV-13 (each hidden edit reversal/replacement balances) | Engine validation + DB trigger | INV-01 property test; raw-SQL trigger test; G-06 | P2/P3 | DESIGNED |
+| REQ-ACC-15 | Every journal entry balances | 2 | WF INV-01; ERD §4.2 triggers T0–T4; *(Rev 1)* INV-13 (each hidden edit reversal/replacement balances); *(Rev 2)* DRAFT→POSTED guarantee (B-11 #5) | Engine validation + DB trigger | INV-01 property test; TDB-01…12 (pre-verified on the documented SQL, E-22); G-06 | P2/P3 | DESIGNED |
 
 ## 3. Precision and currency (§3)
 
 | REQ ID | Requirement | § | Design reference | Planned implementation | Planned verification | Phase | Status |
 |---|---|---|---|---|---|---|---|
 | REQ-PRC-01 | No Float/Double for money | 3 | POS §5; ARCH P4 | Detekt rule + CI grep | Rule fixture test; CI static gate | P1 | DESIGNED |
-| REQ-PRC-02 | Decimal or integer minor units with currency precision | 3 | POS §5; ERD; *(Rev 1)* DA §2 | `Money(Long, Currency)` for fiat; `AssetQuantity(BigInteger atomic)` for digital assets | `:core:money` unit tests; overflow tests at 18 decimals | P1 | DESIGNED |
+| REQ-PRC-02 | Decimal or integer minor units with currency precision | 3 | POS §5; ERD; *(Rev 1)* DA §2; *(Rev 2)* POS §5 single precision model (D-19) | `Money(Long, Currency)` for fiat; `AssetQuantity(BigInteger atomic)` for digital assets | `:core:money` unit tests; P-1…P-7 table tests; TFX-01, TFX-07; overflow tests at 18 decimals | P1 | DESIGNED |
 | REQ-PRC-03 | Different currency decimal conventions | 3 | COA §3; POS §5; *(Rev 1)* DA §2 | `currency.exponent` 0–4 (IQD 3, USD 2); `asset.decimals` 0–18 (BTC 8, ETH 18) | Property tests with exponents 0/2/3 and decimals 8/18 | P1/P2 | DESIGNED |
 | REQ-PRC-04 | Store historical exchange rates | 3 | POS §6; ERD `fx_rate`; *(Rev 1)* `asset_price` (timestamped) | Append-only `fx_rate` and `asset_price` | DAO test: no overwrite; lookup ≤ date / ≤ timestamp | P3/P6 | DESIGNED |
 | REQ-PRC-05 | No recalculation of historical values with today's rate | 3 | POS §6; *(Rev 1)* WF W-20 (hidden mirror reversal copies frozen book amounts) | Frozen `book_amount_minor`; reversals copy book amounts | Rate-freeze test (TST §3); edit test: old period unchanged after rate change | P2 | DESIGNED |
@@ -118,7 +119,7 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ-SEC-04 | Secure password hashing: salt + work factor | 4 | SEC §5; *(Rev 1)* D-17 | Argon2id (argon2kt; BouncyCastle fallback), calibrated | TSEC-10 (RFC 9106 vectors, cross-implementation check) | P3 | DESIGNED |
 | REQ-SEC-05 | Local DB encrypted with SQLCipher + Room | 1, 4 | SEC §1; ERD; *(Rev 1)* ARCH §4, D-18 | `net.zetetic:sqlcipher-android` 4.21.0 + Room 2.8.5; route by P3 spike | TSEC-01, TSEC-02; spike report | P3 | DESIGNED |
 | REQ-SEC-06 | Encryption keys protected by Android Keystore | 1, 4 | SEC §1 | K_dev, K_bio in Keystore (on-device). Backup recovery slots open on a new phone, so they are protected by the user's recovery method instead (REC §1) | Keystore integration tests; TSEC-02 | P3 | DESIGNED |
-| REQ-SEC-07 | Backups use a separate backup key | 4 | SEC §1; BK §2; *(Rev 1)* REC (random BMK + key slots) | Random BMK → per-archive key; BMK wrapped per recovery method (method choice: D-03 open) | TBK-04; key-separation test (DEK ≠ archive key); TBK-13…15 | P8 | DESIGNED |
+| REQ-SEC-07 | Backups use a separate backup key | 4 | SEC §1; BK §2; *(Rev 1)* REC (random BMK + key slots) | Random BMK → per-archive key; BMK wrapped per recovery method: *(Rev 2)* passphrase slot in P4 (D-20); further methods D-03 at P8 | TBK-04; key-separation test (DEK ≠ archive key); TBK-13…15; TBK-17 | P4/P8 | DESIGNED |
 | REQ-SEC-08 | Biometric not treated as encryption | 4 | SEC §6 | Biometric unlock requires TEE-released key to decrypt DEK | Test: callback success without CryptoObject cannot open DB | P3 | DESIGNED |
 | REQ-SEC-09 | PIN gate not the sole protection of contents | 4 | SEC §1, §6 | DB key wrapped; locked state = no key in memory | TSEC-04; TSEC-01 | P3 | DESIGNED |
 | REQ-SEC-10 | Configurable automatic locking | 1, 4 | SEC §2.3 | `LockManager` timeouts | TSEC-05 | P3 | DESIGNED |
@@ -134,18 +135,18 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ-DRV-03 | App does not require Drive | 5 | BK §4 | Drive optional | TBK-10 | P8 | DESIGNED |
 | REQ-DRV-04 | Manual backup | 5 | BK §3.1 | BackupService | TBK-01 | P8 | DESIGNED |
 | REQ-DRV-05 | Scheduled backup | 5 | BK §3.2 (D-02) | Session-end archive + UploadWorker | TBK-11 | P8 | DESIGNED |
-| REQ-DRV-06 | Encrypted archive creation | 5 | BK §2 | `.mfbk` chunked AES-256-GCM | TBK-12; format unit tests | P8 | DESIGNED |
+| REQ-DRV-06 | Encrypted archive creation | 5 | BK §2 | `.mfbk` chunked AES-256-GCM | TBK-12; format unit tests; TBK-17, TBK-21 | *(Rev 2)* P4 (D-20) / P8 | DESIGNED |
 | REQ-DRV-07 | Upload verification | 5 | BK §4 | Size + checksum compare | TBK-08 | P8 | DESIGNED |
 | REQ-DRV-08 | Backup metadata | 5 | BK §2 header/manifest; `backup_record`; *(Rev 1)* `recovery_slots[]` in header | Header, encrypted manifest, appProperties | Format tests; metadata-has-no-financial-data test | P8 | DESIGNED |
 | REQ-DRV-09 | Version history | 5 | BK §4 | List + retention | TBK-09; UI test S-70 | P8 | DESIGNED |
 | REQ-DRV-10 | Restore preview | 5 | BK §5.1 | Manifest decrypt → S-71 | UI test S-71 | P8 | DESIGNED |
 | REQ-DRV-11 | Restore confirmation | 5 | BK §5.2 | S-72 typed confirmation for C2/C4 | TBK-05 | P8 | DESIGNED |
 | REQ-DRV-12 | Conflict detection | 5 | BK §5.2 | lineage/install/generation compare | TBK-05 | P8 | DESIGNED |
-| REQ-DRV-13 | Safe restoration | 5 | BK §5.3 | Staging, snapshot, atomic swap | TBK-06 | P8 | DESIGNED |
-| REQ-DRV-14 | Integrity checks | 5 | BK §8 | GCM, checksums, PRAGMA checks, ledger checks | TBK-02, TBK-03 | P8 | DESIGNED |
-| REQ-DRV-15 | Manual export to user-accessible Drive files | 5 | BK §6 (D-07) | SAF export | UI test; device check selecting Drive | P8 | DESIGNED |
+| REQ-DRV-13 | Safe restoration | 5 | BK §5.3 | Staging, snapshot, atomic swap | TBK-06; TBK-20, TBK-22 | *(Rev 2)* P4 (D-20) / P8 | DESIGNED |
+| REQ-DRV-14 | Integrity checks | 5 | BK §8 | GCM, checksums, PRAGMA checks, ledger checks | TBK-02, TBK-03; TBK-21 | *(Rev 2)* P4 (D-20) / P8 | DESIGNED |
+| REQ-DRV-15 | Manual export to user-accessible Drive files | 5 | BK §6 (D-07) | SAF export | UI test; device check selecting Drive | *(Rev 2)* P4 (D-20) / P8 | DESIGNED |
 | REQ-DRV-16 | Never overwrite a newer local DB silently | 5 | BK §5.2 case C2 | Typed confirmation + snapshot | TBK-05 | P8 | DESIGNED |
-| REQ-DRV-17 | Never delete local records when backup/restore fails | 5 | BK §5.3 | Copy-only steps before swap | TBK-02, TBK-06 | P8 | DESIGNED |
+| REQ-DRV-17 | Never delete local records when backup/restore fails | 5 | BK §5.3 | Copy-only steps before swap | TBK-02, TBK-06; TBK-20, TBK-22 | *(Rev 2)* P4 (D-20) / P8 | DESIGNED |
 | REQ-DRV-18 | Document backup-key recovery and loss scenarios | 5 | *(Rev 1)* BK §7 (K1, K1b, K2–K11); REC §2–§5 | User doc "Backup & Recovery" (AR/EN) | Doc review at P10 | P0/P10 | DESIGNED (scenarios documented; user-facing doc pending P10) |
 
 ## 6. Navigation and UI (§6)
@@ -184,10 +185,10 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 
 | REQ ID | Requirement | § | Evidence / plan | Status |
 |---|---|---|---|---|
-| REQ-GOV-01 | Use the approved project phases | 9 | No source defines the phases (`MASTER_PROMPT.md` = addendum text). Phases proposed in PLAN §1 | **BLOCKED** — needs owner approval of the proposed phases (Q-10) or the earlier master prompt (Q-09) |
-| REQ-GOV-02 | Phase 0 deliverables before implementation | 9 | `docs/blueprint/00`–`14` (Revision 1) | DONE (pending approval) |
-| REQ-GOV-03 | Owner approves Phase 0 before implementation | 9 | PROJECT_STATUS.md gate | **PENDING** (Revision 1 awaiting approval) |
-| REQ-GOV-04 | Maintain PROJECT_STATUS, TECHNICAL_DECISIONS, TEST_REPORT, REQUIREMENTS_TRACEABILITY | 9 | Files at repo root, updated for Revision 1 | DONE (current versions) |
+| REQ-GOV-01 | Use the approved project phases | 9 | PLAN §1, approved by the owner (Q-10, option B; TD-054) | DONE |
+| REQ-GOV-02 | Phase 0 deliverables before implementation | 9 | `docs/blueprint/00`–`14` (Revision 2) | DONE |
+| REQ-GOV-03 | Owner approves Phase 0 before implementation | 9 | PROJECT_STATUS.md gate | **PENDING** — final approval of D-19 (`00_…` §8) |
+| REQ-GOV-04 | Maintain PROJECT_STATUS, TECHNICAL_DECISIONS, TEST_REPORT, REQUIREMENTS_TRACEABILITY | 9 | Files at repo root, updated for Revision 2 | DONE (current versions) |
 | REQ-GOV-05 | Every requirement mapped to implementation and verification test | 9 | This matrix; `traceabilityReport` task planned (TST §9) | DESIGNED |
 | REQ-GOV-06 | No completion claims without verified implementation and tests | 9 | Status legend + TEST_REPORT rules | In force |
 
@@ -205,13 +206,13 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ-DEL-08 | Verify APK build and installation | 10 | TST §7: CI emulators API 36/37, 16 KB alignment check, install on the owner's S25 Ultra (Android 17) *(Rev 1)* | P10 | DESIGNED |
 | REQ-DEL-09 | No fabricated completion reports | 10 | GOV-06 rules | all | In force |
 
-## 11. Owner decisions 2026-12-14 (REQ-OWN)
+## 11. Owner decisions 2026-12-14 (REQ-OWN) *(REQ-OWN-17…36: Rev 2)*
 
 | REQ ID | Requirement (owner's words, summarised) | Item | Design reference | Planned verification | Phase | Status |
 |---|---|---|---|---|---|---|
 | REQ-OWN-01 | No mandatory random Recovery Key | D-03 | REC §2 M1 (optional); TD-033 | TBK-13 (restore with a non-M1 method) | P8 | DESIGNED |
-| REQ-OWN-02 | Restore possible after phone loss without a daily security burden | D-03 | REC §4–§5; BK §7 | TBK-13…16; restore drill on a second device | P8 | **PENDING** — option choice Q-01…Q-03 |
-| REQ-OWN-03 | Explain the impact and risks of each recovery option before adopting any | D-03 | REC §2 (per-method risks), §3 (comparison), brute-force table | Document review | P0 | DONE (`14_…`; no option adopted) |
+| REQ-OWN-02 | Restore possible after phone loss without a daily security burden | D-03 | *(Rev 2)* REC §8 (P4 passphrase baseline, D-20); REC §4–§5; BK §7 | TBK-17…19 (P4); TBK-13…16 (P8) | P4/P8 | DESIGNED (baseline decided; Block Store / Recovery Key additions: Q-01…Q-03 at P8) |
+| REQ-OWN-03 | Explain the impact and risks of each recovery option before adopting any | D-03 | REC §2 (per-method risks), §3 (comparison), brute-force table | Document review | P0 | DONE (`14_…`; owner adopted the passphrase baseline; the rest is deferred to P8) |
 | REQ-OWN-04 | Support IQD and USD | D-04 | COA §3 seed; DA §1 | Seed test; G-07 | P2/P4 | DESIGNED |
 | REQ-OWN-05 | Support digital assets such as BTC and ETH | D-04 | DA §1, §4 (W-21…W-26) | G-07 golden scenario | P6 | DESIGNED |
 | REQ-OWN-06 | Separate fiat currencies from digital assets | D-04 | DA §1; TD-035; COA 1400 | Type tests (no `Money` ↔ `AssetQuantity` mixing); AC exclusion test | P1/P6 | DESIGNED |
@@ -223,8 +224,28 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ-OWN-12 | minSdk 36, compileSdk 37, targetSdk 37 | D-08 | ARCH §4; TD-034 | Build check: manifest values; CI emulators API 36/37 | P1 | DESIGNED |
 | REQ-OWN-13 | Verify security-library compatibility before adopting the SDK levels | D-08 | `00_…` §5 | TEST_REPORT E-14…E-17 | P0 | DONE (one non-blocking residual: Room route spike, D-18, P3) |
 | REQ-OWN-14 | Usability is a top engineering priority: modern interactive Dark Premium, considered animation, fast navigation, minimum steps, customizable dashboard, "smart financial center" feel | UX | UX (whole doc) | Decomposed into REQ-UX-01…10 | P1–P10 | DESIGNED |
-| REQ-OWN-15 | Compare the master prompt with Phase 0 and update gaps/conflicts | #6 | §0 of this file; `docs/spec/README.md` | — | P0 | DONE (no gaps; 1 conflict fixed; Q-09 raised) |
+| REQ-OWN-15 | Compare the master prompt with Phase 0 and update gaps/conflicts | #6 | §0 of this file; `docs/spec/README.md` | — | P0 | DONE (no gaps; 1 conflict fixed; Q-09 closed by the owner) |
 | REQ-OWN-16 | No code in this revision; Phase 1 only after the owner approves the revised Phase 0 | — | PROJECT_STATUS gate | Repository contains no source code | P0 | In force |
+| REQ-OWN-17 | Minimal encrypted export/import delivered in P4, with a tested recovery mechanism | Q-10 | REC §8; BK §6; TD-048, TD-054 | TBK-17…23 | P4 | DESIGNED |
+| REQ-OWN-18 | Backup restorable on a clean installation and on a different device | P4 | REC §8.5 | TBK-18 (fresh emulator), TBK-19 (S25 Ultra reinstall) | P4 | DESIGNED |
+| REQ-OWN-19 | Passphrase recovery needs neither the original device's Keystore nor Google Block Store | P4, B-11 #11 | REC §8.1; TD-033 | TBK-17 (pure JVM), TBK-18, TBK-19 | P4 | DESIGNED |
+| REQ-OWN-20 | Recovery is never claimed until an actual restore test passes | P4 | REC §8.6 | TEST_REPORT entries for TBK-18/19 | P4 | In force |
+| REQ-OWN-21 | Generated default passphrase: 6 random words, ≈ 77.5 bits, uniform 7,776-word list | P4 | REC §8.2 | TBK-23 (list hash, uniqueness, χ² uniformity, 6 words) | P4 | DESIGNED |
+| REQ-OWN-22 | Argon2id with a documented, benchmarked configuration | P4 | REC §8.4 | TSEC-10 (RFC 9106 vectors); device benchmark recorded in TEST_REPORT (container reference E-23) | P4 | DESIGNED |
+| REQ-OWN-23 | Custom passphrases allowed; a strength estimator is never proof of entropy | P4 | REC §8.3 | TBK-14 | P4 | DESIGNED |
+| REQ-OWN-24 | Existing data never replaced before the archive is validated; a wrong passphrase modifies nothing | P4 | REC §8.5 | TBK-20, TBK-21, TBK-22 | P4 | DESIGNED |
+| REQ-OWN-25 | Weighted-average book cost per foreign-currency account; realized FX gains/losses; unrealized FX display-only | B-7 | POS §6a; WF W-14/W-15; TD-046 | G-09; TFX-02…05, TFX-08 | P2 | **PENDING** — D-19 final approval |
+| REQ-OWN-26 | One precision model for journal amounts, functional values, rates, intermediates and display, with examples and reconciliation tests | B-7 | POS §5, §5.1; TD-047 | P-1…P-7 table tests; TFX-01, TFX-06, TFX-07 | P1/P2 | **PENDING** — D-19 final approval |
+| REQ-OWN-27 | FX treatment documented as a management-accounting policy; no IAS 21 compliance claim without a standards review | B-7 | POS §6a status note; PLAN R-18 | Doc review; Help-text review at P10 | P0/P10 | DESIGNED |
+| REQ-OWN-28 | Balanced entries guaranteed at transaction completion; triggers allow legitimate intermediate writes and never permit unbalanced posted entries | B-11 #5 | ERD §4.2 | TDB-01…12 (E-22 pre-verification: 16/16) | P3 | DESIGNED |
+| REQ-OWN-29 | UX budgets separated into UI latency, DB/crypto initialization and end-to-end task completion; reproducible benchmarks on the S25 Ultra release build | B-10 | UX §6.1–6.4; TD-049 | §6.4 protocol runs (median of 10) recorded in TEST_REPORT | P1/P3/P4/P10 | DESIGNED |
+| REQ-OWN-30 | SUS is supplementary owner feedback, not an objective statistical measure | B-10 | UX §7 | Session records | P4, P5, P7, P10 | DESIGNED |
+| REQ-OWN-31 | Single device; no multi-device sync in v1 | B-9 | TD-050; A-01 | Scope review at each gate | — | In force |
+| REQ-OWN-32 | Every approved decision recorded individually | B-11 | TECHNICAL_DECISIONS.md (D-xx summary, B-11 table, TD-046…055) | Document | P0 | DONE |
+| REQ-OWN-33 | Repository private | B-2 | TD-051 | GitHub visibility = private | P0 | **PENDING** — owner action (API refused, HTTP 403) |
+| REQ-OWN-34 | `main` from the approved Phase 0 commit; one branch and one PR per phase; owner merges at each gate | B-3 | TD-052 | Git history / PR list | P0–P10 | DESIGNED |
+| REQ-OWN-35 | Owner-controlled release signing key, stored offline, configured as a CI secret | B-4 | TD-053 | CI signing step; `apksigner verify` of the release APK | P1/P10 | DESIGNED |
+| REQ-OWN-36 | GitHub Actions CI | B-1 | TD-027; TST §8 | CI runs recorded in TEST_REPORT | P1 | DESIGNED |
 
 ## 12. UX requirements (REQ-UX, from `12_UX_INTERACTION_DESIGN.md` §9)
 
@@ -232,8 +253,8 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 |---|---|---|---|---|---|
 | REQ-UX-01 | Minimum-step targets (expense: 2 taps + digits; work shift: 3 taps; edit: 2 taps + change) | UX §2 | Step-count UI tests + usability sessions | P4–P6 | DESIGNED |
 | REQ-UX-02 | Accounting details hidden by default; Advanced view toggle | UX U1; D-15 | UI test: no Dr/Cr/codes in default mode | P4 | DESIGNED |
-| REQ-UX-03 | Performance budgets (cold start ≤ 600 ms, unlock→dashboard ≤ 700 ms, tab ≤ 100 ms, Quick Add ≤ 150 ms, 120 fps < 1% jank) | UX §6 | Macrobenchmark on S25 Ultra (authoritative) + CI (indicative) | P1, P4, P10 | DESIGNED |
-| REQ-UX-04 | Usability protocol, SUS ≥ 80 | UX §7 | Recorded sessions | P4, P5, P7, P10 | DESIGNED |
+| REQ-UX-03 | Performance budgets (cold start ≤ 600 ms, biometric→dashboard ≤ 700 ms, PIN→dashboard ≤ 1.2 s, tab ≤ 100 ms, Quick Add ≤ 150 ms, save ≤ 200 ms, search ≤ 100 ms, 120 fps < 1% jank). *(Rev 2)* Three layers: UI latency, initialization, end-to-end | UX §6.1–6.4 | §6.4 protocol on the S25 Ultra `benchmark` build (median of 10 ≤ budget); CI as regression signal only | P1, P3, P4, P10 | DESIGNED |
+| REQ-UX-04 | Usability protocol. *(Rev 2)* Objective task checks are the gate; SUS is supplementary owner feedback | UX §7 | Recorded sessions + scripted step counts | P4, P5, P7, P10 | DESIGNED |
 | REQ-UX-05 | Customizable dashboard: reorder, resize, add/remove, presets | UX §3.2 | UI tests (persist across restart and restore) | P4/P7 | DESIGNED |
 | REQ-UX-06 | Motion system with reduce-motion support | UX §5 | Screenshot/animation tests at animator scale 0 and 1 | P1 | DESIGNED |
 | REQ-UX-07 | Seamless edit | UX §4 | UI tests per edit case; audit-log assertions | P4–P6 | DESIGNED |
@@ -253,10 +274,10 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | Navigation/UI | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | Financial position | 5 | 5 | 0 | 0 | 0 | 0 | 0 |
 | Intelligence | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
-| Governance | 6 | 1 | 2 | 2 | 1 | — | — |
+| Governance | 6 | 1 | 3 | 1 | 1 | — | — |
 | Delivery | 9 | 8 | 0 | 0 | 1 | 0 | 0 |
-| Owner decisions (REQ-OWN) | 16 | 11 | 3 | 1 | 1 | 0 | 0 |
+| Owner decisions (REQ-OWN) | 36 | 26 | 4 | 3 | 3 | 0 | 0 |
 | UX (REQ-UX) | 10 | 10 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **121** | **110** | **5** | **3** | **3** | **0** | **0** |
+| **Total** | **141** | **125** | **7** | **4** | **5** | **0** | **0** |
 
-Check: 110 + 5 + 3 + 3 = 121. The standing rules (GOV-06, DEL-09, OWN-16) are "in force" and are not counted as DESIGNED. Rows marked *(Rev 1)*: 23.
+Check: 125 + 7 + 4 + 5 = 141. The standing rules (REQ-GOV-06, REQ-DEL-09, REQ-OWN-16, REQ-OWN-20, REQ-OWN-31) are "in force" and are not counted as DESIGNED. Pending: REQ-GOV-03, REQ-OWN-25, REQ-OWN-26, REQ-OWN-33.

@@ -223,7 +223,7 @@ INV-05 is enforced by the posting matrix in `03_…` §5.
 | Case | Entry |
 |---|---|
 | One leg is book currency: buy USD 1,000 for 1,320,000 IQD at a money changer | Dr 1110-USD [USD 1,000.00 @1,320 → 1,320,000] / Cr 1110-IQD 1,320,000. The deal rate is saved to `fx_rate` (source TRANSACTION). No gain or loss. |
-| Neither leg is book currency: USD 500.00 → EUR 460.00; stored rates USD 1,310, EUR 1,420 | Dr 1110-EUR [EUR 460.00 @1,420 → 653,200]; Dr 5940 FX Loss 1,800 / Cr 1120-USD [USD 500.00 @1,310 → 655,000] |
+| Neither leg is book currency: USD 500.00 → EUR 460.00; EUR rate 1,420; the USD account's weighted-average book value is 1,315 per USD *(Rev 2)* | Dr 1110-EUR [EUR 460.00 @1,420 → 653,200]; Dr 5940 FX Loss 4,300 / Cr 1120-USD [USD 500.00 → 657,500 relieved at average book value] |
 
 ## W-15 Foreign-currency receivable settled at a different rate (realized FX)
 
@@ -236,10 +236,11 @@ Dr 1120-USD Bank USD          [USD 500.00 @1,320 → 660,000]
     Cr 4400 Realized FX Gain  [IQD 5,000]
 ```
 
-Rule (decision D-04):
+Rule — FX management-accounting policy (`05_…` §6a, D-19; supersedes the Phase 0 "spot rate on both sides" rule):
 
 - **Open-item accounts** (receivables, advances, loans) are relieved at their historical carrying book value, so FX gain or loss is realized at settlement.
-- **Pooled cash accounts** use the spot rate on both sides of an entry. Their FX drift is reported as unrealized FX in valuation (see `05_…`), never posted.
+- **Foreign-currency cash, bank and wallet accounts** are carried at a weighted-average book value per account. Outflows relieve book value proportionally; an outflow that empties the account relieves all of it. The difference against the transaction-date value is realized FX (4400/5940). Unrealized FX on remaining balances is computed for display only, never posted.
+- **Examples elsewhere in the blueprint** (W-09, W-10, W-21 and others) assume the paying foreign-currency account's average book rate equals the stated day rate, so no FX line appears. In real use, the difference posts as realized FX under this rule.
 
 ## W-16 Debt — borrowed
 
