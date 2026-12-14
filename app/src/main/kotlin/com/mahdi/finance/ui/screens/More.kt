@@ -306,17 +306,3 @@ private fun ChangePinDialog(session: SessionManager, onDone: (String) -> Unit, o
         dismissButton = { TextButton(enabled = !busy, onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }
-
-@Composable
-fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
-    Column(Modifier.fillMaxSize()) {
-        MfTopBar(stringResource(R.string.backup), { nav.popBackStack() })
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            MfCard {
-                Text(stringResource(R.string.backup_pending_title), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(6.dp))
-                Text(stringResource(R.string.backup_pending_body), color = Mf.textSecondary)
-            }
-        }
-    }
-}

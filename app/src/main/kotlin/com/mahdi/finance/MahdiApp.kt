@@ -61,12 +61,15 @@ class MahdiApp : Application() {
                 private var stoppedAt = 0L
                 override fun onStop(owner: LifecycleOwner) {
                     stoppedAt = SystemClock.elapsedRealtime()
-                    if (prefs.lockTimeoutSec == 0) session.lock()
+                    if (prefs.lockTimeoutSec == 0 && stoppedAt >= session.externalUntil) session.lock()
                 }
 
                 override fun onStart(owner: LifecycleOwner) {
                     if (stoppedAt == 0L) return
-                    val away = SystemClock.elapsedRealtime() - stoppedAt
+                    val now = SystemClock.elapsedRealtime()
+                    if (now < session.externalUntil) return
+                    session.externalUntil = 0L
+                    val away = now - stoppedAt
                     if (away >= prefs.lockTimeoutSec * 1000L) session.lock()
                 }
             },

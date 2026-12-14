@@ -103,6 +103,7 @@ class LedgerService(private val db: MahdiDatabase, private val clock: () -> Long
         db.ref().putMeta(MetaEntity("book_currency", book))
         db.ref().putMeta(MetaEntity("schema_version", "1"))
         db.ref().putMeta(MetaEntity("install_id", UUID.randomUUID().toString()))
+        db.ref().putMeta(MetaEntity("lineage_id", UUID.randomUUID().toString()))
         db.ref().putMeta(MetaEntity("data_generation", "0"))
         ChartOfAccounts.SEED.forEach { s ->
             db.accounts().insert(

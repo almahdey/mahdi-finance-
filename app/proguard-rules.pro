@@ -14,3 +14,6 @@
 # App and engine code is small: keep it un-obfuscated so stack traces stay readable and the
 # same release build can be exercised by the on-device test suite. R8 still shrinks libraries.
 -keep class com.mahdi.finance.** { *; }
+
+# JNI entry points of the native Argon2id.
+-keep class com.lambdapioneer.argon2kt.** { *; }

@@ -48,13 +48,10 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            testProguardFiles("test-proguard-rules.pro")
             signingConfig = if (keystorePath != null) signingConfigs.getByName("stable") else signingConfigs.getByName("debug")
         }
     }
 
-    // CI runs the device tests against the minified release build that is shipped.
-    testBuildType = providers.gradleProperty("mahdi.testBuildType").getOrElse("debug")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -86,6 +83,7 @@ room {
 
 dependencies {
     implementation("com.mahdi.finance:ledger")
+    implementation("com.mahdi.finance:backup")
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -113,6 +111,8 @@ dependencies {
 
     implementation(libs.androidx.biometric)
     implementation(libs.bouncycastle.bcprov)
+    // Native Argon2id for the 256 MiB backup KDF (outside the Java heap); appcompat is not used by it.
+    implementation(libs.argon2kt) { exclude(group = "androidx.appcompat") }
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
 

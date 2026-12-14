@@ -1,0 +1,153 @@
+#!/usr/bin/env python3
+"""End-to-end smoke test of the shipped (minified, R8) release APK on an emulator.
+
+Instrumented tests run against the debug build; this drives the real release APK through
+UI Automator so that anything R8 removed or renamed shows up as a crash or a missing screen:
+first-run setup (Argon2id PIN KDF, Keystore, SQLCipher, Room, seed) -> Home -> More ->
+Backup -> generated passphrase saved (native Argon2id 256 MiB, slot JSON).
+
+Usage: release_smoke.py <release.apk>      Exit status 0 only if every step was observed.
+"""
+import re
+import subprocess
+import sys
+import time
+import xml.etree.ElementTree as ET
+
+PKG = "com.mahdi.finance"
+
+
+def adb(*args, check=True, timeout=120):
+    r = subprocess.run(["adb", *args], capture_output=True, text=True, timeout=timeout)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"adb {' '.join(args)}: {r.stderr.strip()}")
+    return r.stdout
+
+
+def crash_log():
+    return adb("logcat", "-d", "-b", "crash", check=False).strip()
+
+
+def fail(msg):
+    print(f"RELEASE SMOKE: FAIL - {msg}")
+    log = crash_log()
+    if log:
+        print("--- crash buffer ---")
+        print("\n".join(log.splitlines()[:60]))
+    sys.exit(1)
+
+
+def dump():
+    for _ in range(4):
+        out = adb("exec-out", "uiautomator", "dump", "/dev/tty", check=False, timeout=60)
+        i, j = out.find("<?xml"), out.rfind("</hierarchy>")
+        if i >= 0 and j > i:
+            try:
+                return ET.fromstring(out[i:j + len("</hierarchy>")])
+            except ET.ParseError:
+                pass
+        time.sleep(1)
+    return None
+
+
+def nodes():
+    root = dump()
+    return [] if root is None else list(root.iter("node"))
+
+
+def center(n):
+    x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", n.get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def find(text, exact=True):
+    for n in nodes():
+        t = n.get("text") or n.get("content-desc") or ""
+        if (t == text) if exact else (text in t):
+            return n
+    return None
+
+
+def wait(text, timeout, exact=True):
+    end = time.time() + timeout
+    while time.time() < end:
+        n = find(text, exact)
+        if n is not None:
+            return n
+        if crash_log():
+            fail(f"crash while waiting for '{text}'")
+        time.sleep(2)
+    fail(f"'{text}' did not appear within {timeout}s")
+
+
+def tap(n):
+    x, y = center(n)
+    adb("shell", "input", "tap", str(x), str(y))
+
+
+def pin(digit):
+    key = wait(digit, 30)
+    for _ in range(6):
+        tap(key)
+        time.sleep(0.3)
+
+
+def main():
+    apk = sys.argv[1]
+    adb("uninstall", PKG, check=False)
+    adb("logcat", "-c", check=False)
+    adb("logcat", "-b", "crash", "-c", check=False)
+    adb("install", "-r", apk, timeout=300)
+    adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
+    print("step: launched")
+
+    tap(wait("Next", 60))
+    pin("1")
+    time.sleep(1.5)
+    pin("1")
+    wait("Net worth", 180)
+    print("step: setup complete, Home shown (PIN KDF, Keystore, SQLCipher, Room, seed)")
+
+    tap(wait("More", 30))
+    wait("Money", 30)
+    for _ in range(4):
+        if find("Backup") is not None:
+            break
+        adb("shell", "input", "swipe", "500", "1600", "500", "600", "300")
+        time.sleep(1)
+    tap(wait("Backup", 30))
+    tap(wait("Set up passphrase", 30))
+    wait("Generated (recommended)", 30)
+    words = []
+    for n in nodes():
+        m = re.fullmatch(r"([1-6])\. ([a-z-]+)", n.get("text") or "")
+        if m:
+            words.append((int(m.group(1)), m.group(2)))
+    words = [w for _, w in sorted(set(words))]
+    if len(words) != 6:
+        fail(f"expected 6 generated words, found {len(words)}")
+    field = wait("Type the passphrase again to confirm", 30)
+    tap(field)
+    time.sleep(0.5)
+    adb("shell", "input", "text", "%s".join(words))
+    time.sleep(0.5)
+    if "mInputShown=true" in adb("shell", "dumpsys", "input_method", check=False):
+        adb("shell", "input", "keyevent", "4")  # BACK closes the keyboard first, not the dialog
+        time.sleep(0.8)
+    tap(wait("Save", 30))
+    wait("Passphrase saved and verified.", 240)
+    print("step: backup passphrase saved (native Argon2id 256 MiB, slot verified)")
+
+    if crash_log():
+        fail("crash buffer not empty")
+    pid = adb("shell", "pidof", PKG, check=False).strip()
+    if not pid:
+        fail("app process is not running")
+    print("RELEASE SMOKE: PASS")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except Exception as e:  # noqa: BLE001 - any error is a failed smoke test
+        fail(repr(e))

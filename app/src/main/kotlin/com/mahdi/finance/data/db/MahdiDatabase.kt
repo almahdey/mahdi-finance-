@@ -35,11 +35,15 @@ abstract class MahdiDatabase : RoomDatabase() {
          * Opens (or creates) the SQLCipher database with the raw 256-bit DEK (07 §1). The key is
          * passed as SQLCipher's raw-key literal x'…' so no extra KDF runs. Throws if the key is wrong.
          */
-        fun open(context: Context, dek: ByteArray): MahdiDatabase {
+        fun loadNative() {
             if (!nativeLoaded) {
                 System.loadLibrary("sqlcipher")
                 nativeLoaded = true
             }
+        }
+
+        fun open(context: Context, dek: ByteArray): MahdiDatabase {
+            loadNative()
             val key = rawKeyLiteral(dek)
             val db = Room.databaseBuilder(context.applicationContext, MahdiDatabase::class.java, NAME)
                 .openHelperFactory(SupportOpenHelperFactory(key))
@@ -62,6 +66,9 @@ abstract class MahdiDatabase : RoomDatabase() {
         fun delete(context: Context) {
             context.deleteDatabase(NAME)
         }
+
+        /** The same literal as text, for `ATTACH … KEY ?` bind arguments. */
+        fun rawKeyText(key: ByteArray): String = String(rawKeyLiteral(key), Charsets.US_ASCII)
 
         internal fun rawKeyLiteral(dek: ByteArray): ByteArray {
             require(dek.size == 32)

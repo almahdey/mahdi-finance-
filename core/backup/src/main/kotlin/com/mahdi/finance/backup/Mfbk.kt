@@ -110,6 +110,17 @@ object Mfbk {
 
     internal val json = Json { encodeDefaults = true; explicitNulls = false }
 
+    /** A slot is stored in the encrypted database so every export can copy it without the passphrase. */
+    fun slotToJson(slot: Slot): String = json.encodeToString(Slot.serializer(), slot)
+
+    fun slotFromJson(text: String): Slot = try {
+        json.decodeFromString(Slot.serializer(), text)
+    } catch (_: SerializationException) {
+        throw BackupException(BackupError.CORRUPT_HEADER)
+    } catch (_: IllegalArgumentException) {
+        throw BackupException(BackupError.CORRUPT_HEADER)
+    }
+
     private fun fileKeyAad(archiveId: String) = "MFBK/v1/file-key/$archiveId".toByteArray()
 
     private fun nonce(prefix: ByteArray, index: Int) = ByteBuffer.allocate(Gcm.NONCE).put(prefix).putInt(index).array()

@@ -133,10 +133,17 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # Each line runs on its own. The instrumented suite runs on the debug build (a test APK
+          # cannot rely on library code R8 removed from the app); the shipped release APK is then
+          # driven end to end by tools/ci/release_smoke.py.
           script: |
             adb logcat -c
-            ./gradlew :app:connectedReleaseAndroidTest -Pmahdi.testBuildType=release --stacktrace || (adb logcat -d -v brief AndroidRuntime:E TestRunner:E '*:F' > device-logcat.txt; exit 1)
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace || touch device-gradle-failed
+            adb logcat -d -b crash > device-crash.txt || true
+            ./gradlew :app:assembleRelease --stacktrace
+            python3 tools/ci/release_smoke.py app/build/outputs/apk/release/app-release.apk 2>&1 | tee release-smoke.txt
 
       - name: Device test summary
         if: always()
@@ -154,8 +161,14 @@ jobs:
                       if bad is not None:
                           print("\n".join((bad.text or bad.get("message", "")).splitlines()[:25]))
           print(f"device tests: {t} run, {f} failed, {e} errors")
+          import os, sys
+          if os.path.exists("device-crash.txt") and os.path.getsize("device-crash.txt"):
+              print("--- crash buffer ---"); print(open("device-crash.txt").read()[:6000])
+          smoke = open("release-smoke.txt").read() if os.path.exists("release-smoke.txt") else ""
+          print(smoke[-3000:] if smoke else "release smoke: not run")
+          ok = t > 0 and f == 0 and e == 0 and not os.path.exists("device-gradle-failed") and "RELEASE SMOKE: PASS" in smoke
+          sys.exit(0 if ok else 1)
           PY
-          [ -f device-logcat.txt ] && tail -80 device-logcat.txt || true
 
       - name: Upload device test reports
         if: always()

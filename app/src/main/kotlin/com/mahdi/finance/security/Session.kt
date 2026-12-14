@@ -4,6 +4,7 @@ import android.content.Context
 import com.mahdi.finance.data.LedgerService
 import com.mahdi.finance.data.db.MahdiDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
+import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -18,6 +19,8 @@ enum class LockState { NEEDS_SETUP, LOCKED, UNLOCKED }
  */
 @Singleton
 class SessionManager @Inject constructor(@ApplicationContext private val context: Context) {
+    val appContext: Context get() = context
+
     val vault = KeyVault(context)
     val throttle = PinThrottle(context)
 
@@ -34,8 +37,29 @@ class SessionManager @Inject constructor(@ApplicationContext private val context
     /** Kept only while unlocked, for enabling biometric or changing the PIN. Zeroed on lock. */
     private var dekForRewrap: ByteArray? = null
 
+    /**
+     * Set while a system picker (backup file) is in front: leaving the app for it is not
+     * "going to the background", so the timeout lock waits, for at most 5 minutes.
+     * Screen-off still locks.
+     */
+    @Volatile var externalUntil: Long = 0L
+
+    val liveFile: File get() = context.getDatabasePath(MahdiDatabase.NAME)
+
+    /** The database as it was before the last restore, kept (encrypted) for "Undo restore". */
+    val preRestoreFile: File get() = File(liveFile.parentFile, "pre_restore.db")
+
+    /**
+     * A crash between the two renames of [swapDatabase] leaves no live file; the previous
+     * database is then complete in [preRestoreFile] and is put back.
+     */
+    private fun recoverInterruptedSwap() {
+        if (!liveFile.exists() && preRestoreFile.exists()) preRestoreFile.renameTo(liveFile)
+    }
+
     @Synchronized
     fun open(dek: ByteArray) {
+        recoverInterruptedSwap()
         val opened = MahdiDatabase.open(context, dek.copyOf())
         db = opened
         service = LedgerService(opened)
@@ -53,6 +77,50 @@ class SessionManager @Inject constructor(@ApplicationContext private val context
     fun <T> withDek(block: (ByteArray) -> T): T {
         val k = dekForRewrap ?: throw IllegalStateException("locked")
         return block(k)
+    }
+
+    /**
+     * Replaces the live database with [staged] (already validated and keyed with this device's
+     * DEK). The old database is kept as [preRestoreFile]. Each rename is atomic; if the new
+     * database does not open, the old one is put back and reopened.
+     */
+    @Synchronized
+    fun swapDatabase(staged: File) {
+        val dek = dekForRewrap?.copyOf() ?: throw IllegalStateException("locked")
+        try {
+            service = null
+            db?.close()
+            db = null
+            File(liveFile.path + "-journal").delete()
+            preRestoreFile.delete()
+            check(liveFile.renameTo(preRestoreFile)) { "could not move the current database aside" }
+            if (!staged.renameTo(liveFile)) {
+                preRestoreFile.renameTo(liveFile)
+                open(dek.copyOf())
+                throw IllegalStateException("could not move the restored database into place")
+            }
+            try {
+                open(dek.copyOf())
+            } catch (t: Throwable) {
+                liveFile.delete()
+                preRestoreFile.renameTo(liveFile)
+                open(dek.copyOf())
+                throw t
+            }
+        } finally {
+            dek.fill(0)
+        }
+    }
+
+    /** Swaps the pre-restore database back in; the restored one is discarded. */
+    @Synchronized
+    fun undoRestore() {
+        check(preRestoreFile.exists())
+        val tmp = File(liveFile.parentFile, "undo_restore.db")
+        tmp.delete()
+        check(preRestoreFile.renameTo(tmp))
+        swapDatabase(tmp)
+        preRestoreFile.delete()
     }
 
     @Synchronized

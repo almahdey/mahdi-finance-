@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.mahdi.finance.Prefs
 import com.mahdi.finance.data.LedgerService
 import com.mahdi.finance.data.TxnForm
+import com.mahdi.finance.data.backup.BackupService
 import com.mahdi.finance.data.db.AccountEntity
 import com.mahdi.finance.data.db.AllocationEntity
 import com.mahdi.finance.data.db.AssetEntity
@@ -179,4 +180,15 @@ class MainViewModel(private val session: SessionManager, val prefs: Prefs) : Vie
         write(onDone, onError) { if (txnId == null) create(form) else edit(txnId, form) }
 
     fun today(): String = LocalDate.now().toString()
+
+    val backup: BackupService by lazy { BackupService(session.appContext, session) }
+
+    /** Leaving for the system file picker must not trip the background auto-lock. */
+    fun holdLockForPicker() {
+        session.externalUntil = android.os.SystemClock.elapsedRealtime() + 5 * 60_000L
+    }
+
+    fun releasePickerHold() {
+        session.externalUntil = 0L
+    }
 }
