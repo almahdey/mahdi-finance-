@@ -74,6 +74,7 @@ import com.mahdi.finance.money.Money
 import com.mahdi.finance.money.Ratio
 import com.mahdi.finance.ui.Fmt
 import com.mahdi.finance.ui.components.errorText
+import com.mahdi.finance.ui.design.blockTouches
 import com.mahdi.finance.ui.design.AmountEntry
 import com.mahdi.finance.ui.design.Atmosphere
 import com.mahdi.finance.ui.design.Dates
@@ -228,7 +229,7 @@ fun QuickAddOverlay(vm: MainViewModel, nav: NavHostController, req: QuickRequest
         Modifier
             .fillMaxSize()
             .background(Mf.bg)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            .blockTouches()
             .testTag("quick_add"),
     ) {
         AnimatedVisibility(shown, enter = slideInVertically(tween(220)) { it / 8 } + fadeIn(tween(160))) {

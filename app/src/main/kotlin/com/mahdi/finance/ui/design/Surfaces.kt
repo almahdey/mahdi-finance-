@@ -2,6 +2,7 @@ package com.mahdi.finance.ui.design
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,6 +15,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.mahdi.finance.ui.theme.Mf
@@ -67,3 +69,9 @@ fun Modifier.well(shape: Shape = RoundedCornerShape(16.dp)): Modifier = this
 /** Gold glass edge for the one element that needs attention. */
 fun Modifier.goldEdge(shape: Shape = RoundedCornerShape(24.dp)): Modifier = this
     .border(1.dp, Brush.verticalGradient(listOf(Mf.gold.copy(alpha = 0.55f), Mf.gold.copy(alpha = 0.05f))), shape)
+
+/**
+ * Stops touches from reaching whatever lies beneath an overlay. Unlike an empty `clickable`, it
+ * adds no semantics, so TalkBack still reads the overlay's content item by item.
+ */
+fun Modifier.blockTouches(): Modifier = pointerInput(Unit) { detectTapGestures { } }

@@ -78,7 +78,7 @@ fun Sheet(onDismiss: () -> Unit, title: String? = null, modifier: Modifier = Mod
                     .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                     .background(Mf.surface1)
                     .glass(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+                    .blockTouches()
                     .navigationBarsPadding()
                     .padding(bottom = 12.dp)
                     .testTag(tag),
