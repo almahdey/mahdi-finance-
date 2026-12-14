@@ -6,9 +6,9 @@ Results recorded here come from CI runs on branch `claude/mvp-m1-foundation`, or
 
 | | |
 |---|---|
-| CI run | [49292454622](https://github.com/almahdey/mahdi-finance-/actions/runs/49292454622) |
-| Commit | `78876c0` |
-| Preview APK | "MAHDI FINANCE V1.0 preview · build 24", `mahdi-finance-24.apk`, SHA-256 `4a694fd4a8c0c517d382d80d1a9f6f7a75b5602dcc2ea55f8cc5ae5c55db7210` |
+| CI runs | [49297801429](https://github.com/almahdey/mahdi-finance-/actions/runs/49297801429) (push) and [49297812344](https://github.com/almahdey/mahdi-finance-/actions/runs/49297812344) (pull request); both green |
+| Commit | `7c2d3d9` |
+| Preview APK | "MAHDI FINANCE V1.0 preview · build 27", `mahdi-finance-27.apk`, SHA-256 `bef0fcb50c0c7b75bed969cff60052e4f54a37cc37fa37be689b72c0047baced` |
 
 | Check | Result |
 |---|---|
@@ -41,8 +41,8 @@ Results recorded here come from CI runs on branch `claude/mvp-m1-foundation`, or
 
 | Where | Implementation | Parameters | Result |
 |---|---|---|---|
-| CI emulator (2 vCPU, shared) | argon2kt (native) | 256 MiB, t=4, p=1 | 1,802 ms in this run; 782–4,146 ms across five runs |
-| CI emulator (2 vCPU, shared) | BouncyCastle (fallback), max heap 576 MiB with `largeHeap` | 256 MiB, t=4, p=1 | 4,536 ms in this run; 14,123 ms in another; output identical to native |
+| CI emulator (2 vCPU, shared) | argon2kt (native) | 256 MiB, t=4, p=1 | 2,729 and 2,685 ms in the two runs above; 782–4,146 ms across seven runs |
+| CI emulator (2 vCPU, shared) | BouncyCastle (fallback), max heap 576 MiB with `largeHeap` | 256 MiB, t=4, p=1 | 11,639 and 9,432 ms in the two runs above; 4,536–14,123 ms across four runs; output identical to native |
 | S25 Ultra, release build | both, 10 runs each | 256 MiB, t=4, p=1 | **Pending (owner)**: More → Backup & restore → Key derivation benchmark → Run, then Copy results |
 
 The §8.4 limit for a restore on the CI emulator is under 15 s; every native measurement is below it. Emulator timings vary several-fold between runs, so they do not stand in for the phone. The final t is set from the S25 median (target 1.0–3.0 s; never below t=3; m is never lowered).
