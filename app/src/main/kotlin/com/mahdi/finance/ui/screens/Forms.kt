@@ -112,7 +112,13 @@ fun TxnFormScreen(vm: MainViewModel, nav: NavHostController, type: TxnType, txnI
         if (txnId != null) vm.service.currentForm(txnId)?.let { load(s, it, ui) }
         else {
             if (type == TxnType.EXPENSE || type == TxnType.INCOME || type == TxnType.TRANSFER) s.account = ui.cashLike.firstOrNull()?.id
-            extra.toLongOrNull()?.let { if (type == TxnType.WORK || type == TxnType.WAGE_PAYMENT || type == TxnType.ADVANCE) s.counterparty = it else s.account = it }
+            extra.toLongOrNull()?.let {
+                when (type) {
+                    TxnType.WORK, TxnType.WAGE_PAYMENT, TxnType.ADVANCE -> s.counterparty = it
+                    TxnType.INVEST -> s.asset = it
+                    else -> s.account = it
+                }
+            }
             if (type == TxnType.DEBT && extra.isNotEmpty() && extra.toLongOrNull() == null) s.action = extra
         }
     }

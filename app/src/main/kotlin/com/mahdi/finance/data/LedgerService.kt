@@ -2,6 +2,10 @@ package com.mahdi.finance.data
 
 import androidx.room.withTransaction
 import com.mahdi.finance.data.db.AccountEntity
+import com.mahdi.finance.data.db.AllocationEntity
+import com.mahdi.finance.data.db.AssetPriceEntity
+import com.mahdi.finance.data.db.BudgetEntity
+import com.mahdi.finance.data.db.GoalEntity
 import com.mahdi.finance.data.db.AssetEntity
 import com.mahdi.finance.data.db.AuditLogEntity
 import com.mahdi.finance.data.db.CounterpartyEntity
@@ -623,6 +627,69 @@ class LedgerService(private val db: MahdiDatabase, private val clock: () -> Long
     suspend fun setSetting(key: String, value: String) = db.ref().putSetting(SettingEntity(key, value))
 
     suspend fun draftCount(): Int = db.ledger().draftCount()
+
+    // ---------------------------------------------------------------- goals, allocations, budgets, prices
+
+    suspend fun createGoal(name: String, targetMinor: Long, currency: String, targetDate: String?): Long = db.withTransaction {
+        if (targetMinor <= 0) throw LedgerException(LedgerError.NON_POSITIVE_AMOUNT, "target")
+        val id = db.plan().insertGoal(GoalEntity(name = name, targetMinor = targetMinor, currencyCode = currency, targetDate = targetDate, status = "ACTIVE", createdAt = clock()))
+        db.ref().audit(AuditLogEntity(at = clock(), action = "CREATE", entity = "goal", entityId = id, detailJson = null))
+        id
+    }
+
+    /**
+     * Earmarks part of a liquid asset account (INV-08: never a journal entry, never an extra asset).
+     * The account's active allocations may not exceed its current balance.
+     */
+    suspend fun allocate(goalId: Long?, budgetId: Long?, sourceAccountId: Long, amountMinor: Long): Long = db.withTransaction {
+        if (amountMinor <= 0) throw LedgerException(LedgerError.NON_POSITIVE_AMOUNT, "allocation")
+        val acc = db.accounts().byId(sourceAccountId) ?: throw LedgerException(LedgerError.UNKNOWN_ACCOUNT, "source")
+        if (acc.type != AccountType.ASSET.name || !acc.isLiquid) throw LedgerException(LedgerError.KIND_NOT_ALLOWED, "not liquid")
+        val balance = db.ledger().balancesNow().firstOrNull { it.accountId == sourceAccountId }?.amount ?: 0L
+        val already = db.plan().activeAllocationsFrom(sourceAccountId).fold(0L) { a, x -> Money.add(a, x.amountMinor) }
+        if (Money.add(already, amountMinor) > balance) throw LedgerException(LedgerError.OVER_ALLOCATED, "allocation")
+        db.plan().insertAllocation(
+            AllocationEntity(
+                goalId = goalId, budgetId = budgetId, sourceAccountId = sourceAccountId, amountMinor = amountMinor,
+                currencyCode = acc.currencyCode ?: bookCurrency().code, createdAt = clock(), releasedAt = null,
+            ),
+        )
+    }
+
+    suspend fun releaseAllocation(id: Long) = db.plan().releaseAllocation(id, clock())
+
+    /** Closing a goal releases its earmarks; money never moves by itself. */
+    suspend fun setGoalStatus(goalId: Long, status: String) = db.withTransaction {
+        val g = db.plan().goal(goalId) ?: return@withTransaction
+        db.plan().updateGoal(g.copy(status = status))
+        if (status != "ACTIVE") db.plan().releaseGoal(goalId, clock())
+    }
+
+    /** Monthly budget per expense category, in the book currency. */
+    suspend fun setBudget(expenseAccountId: Long, limitMinor: Long): Long = db.withTransaction {
+        if (limitMinor <= 0) throw LedgerException(LedgerError.NON_POSITIVE_AMOUNT, "limit")
+        val existing = db.plan().budgetFor(expenseAccountId)
+        if (existing != null) {
+            db.plan().updateBudget(existing.copy(limitMinor = limitMinor, active = true))
+            existing.id
+        } else {
+            db.plan().insertBudget(
+                BudgetEntity(expenseAccountId = expenseAccountId, limitMinor = limitMinor, currencyCode = bookCurrency().code, period = "MONTHLY", active = true, createdAt = clock()),
+            )
+        }
+    }
+
+    suspend fun removeBudget(id: Long) = db.withTransaction {
+        val b = db.plan().budget(id) ?: return@withTransaction
+        db.plan().updateBudget(b.copy(active = false))
+    }
+
+    /** User-entered market price: 1 unit of the asset = [price] quote currency. Never fetched or invented. */
+    suspend fun recordPrice(assetId: Long, price: String) = db.withTransaction {
+        val a = db.plan().asset(assetId) ?: throw LedgerException(LedgerError.UNKNOWN_ACCOUNT, "asset")
+        val canonical = Rate.parse(price).canonical
+        db.plan().insertPrice(AssetPriceEntity(assetId = assetId, quoteCurrency = a.quoteCurrency, price = canonical, observedAt = clock(), source = "MANUAL"))
+    }
 
     companion object {
         /** code → (symbol, English name, Arabic name). */

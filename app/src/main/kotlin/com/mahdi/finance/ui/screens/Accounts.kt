@@ -18,7 +18,6 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -108,17 +107,19 @@ fun NewAccountScreen(vm: MainViewModel, nav: NavHostController) {
     var opening by remember { mutableStateOf("") }
     var rate by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
+    val ar = isArabic()
     val kinds = listOf(
-        Template.CASH to R.string.kind_cash, Template.BANK to R.string.kind_bank, Template.WALLET to R.string.kind_wallet,
-        Template.CREDIT_CARD to R.string.kind_card, Template.TERM_DEPOSIT to R.string.kind_deposit, Template.FIXED_ASSET to R.string.kind_fixed,
+        Template.CASH to stringResource(R.string.kind_cash), Template.BANK to stringResource(R.string.kind_bank),
+        Template.WALLET to stringResource(R.string.kind_wallet), Template.CREDIT_CARD to stringResource(R.string.kind_card),
+        Template.TERM_DEPOSIT to stringResource(R.string.kind_deposit), Template.FIXED_ASSET to stringResource(R.string.kind_fixed),
     )
     val unit = ui.unit(ccy)
     Column(Modifier.fillMaxSize()) {
         MfTopBar(stringResource(R.string.add_account), { nav.popBackStack() })
         Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Picker(stringResource(R.string.account_kind), kinds, kinds.first { it.first == kind }, { stringResourceSafe(it.second) }, { kind = it.first })
+            Picker(stringResource(R.string.account_kind), kinds, kinds.first { it.first == kind }, { it.second }, { kind = it.first })
             TextInput(stringResource(R.string.name), name, { name = it })
-            Picker(stringResource(R.string.currency), ui.currencies.filter { it.isActive }, ui.currencies.firstOrNull { it.code == ccy }, { it.code + " · " + if (isArabicStatic()) it.nameAr else it.nameEn }, { ccy = it.code })
+            Picker(stringResource(R.string.currency), ui.currencies.filter { it.isActive }, ui.currencies.firstOrNull { it.code == ccy }, { it.code + " · " + if (ar) it.nameAr else it.nameEn }, { ccy = it.code })
             AmountField(stringResource(if (kind == Template.CREDIT_CARD) R.string.opening_owed else R.string.opening_balance), opening, { opening = it }, unit, required = false)
             if (ccy != ui.book.code && opening.isNotBlank()) {
                 TextInput(stringResource(R.string.rate_label, ccy, ui.book.code), rate, { rate = it }, supporting = ui.rates[ccy]?.let { stringResource(R.string.rate_latest, it.rate, it.rateDate) } ?: stringResource(R.string.rate_required))
@@ -139,11 +140,6 @@ fun NewAccountScreen(vm: MainViewModel, nav: NavHostController) {
         }
     }
 }
-
-@Composable
-private fun stringResourceSafe(id: Int): String = stringResource(id)
-
-private fun isArabicStatic(): Boolean = Fmt.arabicLayout
 
 @Composable
 fun AccountDetailScreen(vm: MainViewModel, nav: NavHostController, id: Long) {
@@ -270,7 +266,3 @@ fun CategoriesScreen(vm: MainViewModel, nav: NavHostController) {
         )
     }
 }
-
-@Suppress("unused")
-@Composable
-private fun Chip(selected: Boolean, label: String, onClick: () -> Unit) = FilterChip(selected = selected, onClick = onClick, label = { Text(label) })

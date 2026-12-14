@@ -162,7 +162,7 @@ interface LedgerDao {
     )
     fun pnl(from: String, to: String): Flow<List<AccountTotalRow>>
 
-    /** Daily income and expense (book) in [from, to], excluding realized FX. */
+    /** Daily income and expense (book) in [from, to]; realized FX (4400/5940) is included as income/expense. */
     @Query(
         """SELECT e.entry_date AS day,
              COALESCE(SUM(CASE WHEN a.type = 'INCOME' THEN (CASE l.side WHEN 'C' THEN l.book_amount_minor ELSE -l.book_amount_minor END) ELSE 0 END), 0) AS income,
@@ -277,8 +277,14 @@ interface PlanDao {
     @Update
     suspend fun updateGoal(g: GoalEntity)
 
+    @Query("SELECT * FROM goal WHERE id = :id")
+    suspend fun goal(id: Long): GoalEntity?
+
     @Query("SELECT * FROM allocation WHERE released_at IS NULL")
     fun activeAllocations(): Flow<List<AllocationEntity>>
+
+    @Query("SELECT * FROM allocation WHERE released_at IS NULL AND source_account_id = :accountId")
+    suspend fun activeAllocationsFrom(accountId: Long): List<AllocationEntity>
 
     @Insert
     suspend fun insertAllocation(a: AllocationEntity): Long
@@ -291,6 +297,12 @@ interface PlanDao {
 
     @Query("SELECT * FROM budget WHERE active = 1")
     fun budgets(): Flow<List<BudgetEntity>>
+
+    @Query("SELECT * FROM budget WHERE expense_account_id = :accountId LIMIT 1")
+    suspend fun budgetFor(accountId: Long): BudgetEntity?
+
+    @Query("SELECT * FROM budget WHERE id = :id")
+    suspend fun budget(id: Long): BudgetEntity?
 
     @Insert
     suspend fun insertBudget(b: BudgetEntity): Long

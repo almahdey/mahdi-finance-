@@ -265,6 +265,7 @@ fun errorText(code: String): String = stringResource(
         "POSSIBLE_DOUBLE_RECOGNITION" -> R.string.err_double
         "OVERPAYMENT_UNCLASSIFIED" -> R.string.err_overpayment
         "INSUFFICIENT_QUANTITY" -> R.string.err_quantity
+        "OVER_ALLOCATED" -> R.string.err_over_allocated
         "KIND_NOT_ALLOWED" -> R.string.err_not_allowed
         "UNBALANCED", "UNBALANCED_CURRENCY", "LEDGER_UNBALANCED" -> R.string.err_unbalanced
         "REQUIRED" -> R.string.err_required
