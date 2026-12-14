@@ -32,7 +32,9 @@ import com.mahdi.finance.money.Money
 import com.mahdi.finance.money.MoneyException
 import com.mahdi.finance.money.Rate
 import com.mahdi.finance.security.SessionManager
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
@@ -111,7 +113,25 @@ class MainViewModel(private val session: SessionManager, val prefs: Prefs) : Vie
     val service: LedgerService = session.ledger()
     private val book = CurrencyUnit.of(prefs.book)
 
-    private val base = combine(db.accounts().all(), db.ledger().balances(), db.ref().latestRates(), db.ref().currencies()) { a, b, r, c ->
+    /**
+     * Locking closes the database immediately, possibly under a running query. Data flows then
+     * end quietly instead of crashing the app; while unlocked, every error still surfaces.
+     */
+    private fun <T> Flow<T>.guard(): Flow<T> = catch { e -> if (session.isUnlocked) throw e }
+
+    /** A database flow for a screen, guarded against the database closing on lock. */
+    fun <T> live(block: (MahdiDatabase) -> Flow<T>): Flow<T> = block(db).guard()
+
+    /** Runs a one-shot read; returns null if the app locked meanwhile. */
+    suspend fun <T> read(block: suspend (MahdiDatabase) -> T): T? = try {
+        block(db)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        if (session.isUnlocked) throw e else null
+    }
+
+    private val base = combine(db.accounts().all().guard(), db.ledger().balances().guard(), db.ref().latestRates().guard(), db.ref().currencies().guard()) { a, b, r, c ->
         LedgerUi(
             ready = true,
             book = c.firstOrNull { it.code == book.code }?.let { CurrencyUnit(it.code, it.exponent) } ?: book,
@@ -122,17 +142,17 @@ class MainViewModel(private val session: SessionManager, val prefs: Prefs) : Vie
         )
     }
 
-    val ui: StateFlow<LedgerUi> = combine(base, db.accounts().counterparties(), db.plan().activeAllocations(), db.work().advances()) { u, cp, al, adv ->
+    val ui: StateFlow<LedgerUi> = combine(base, db.accounts().counterparties().guard(), db.plan().activeAllocations().guard(), db.work().advances().guard()) { u, cp, al, adv ->
         u.copy(counterparties = cp, allocations = al, advances = adv)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, LedgerUi())
 
-    val sessions: StateFlow<List<WorkSessionEntity>> = db.work().sessions().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    val debts: StateFlow<List<DebtEntity>> = db.work().debts().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    val goals: StateFlow<List<GoalEntity>> = db.plan().goals().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    val budgets: StateFlow<List<BudgetEntity>> = db.plan().budgets().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    val assets: StateFlow<List<AssetEntity>> = db.plan().assets().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    val lots: StateFlow<List<InvestmentLotEntity>> = db.plan().allLots().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-    val prices: StateFlow<List<AssetPriceEntity>> = db.plan().latestPrices().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val sessions: StateFlow<List<WorkSessionEntity>> = db.work().sessions().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val debts: StateFlow<List<DebtEntity>> = db.work().debts().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val goals: StateFlow<List<GoalEntity>> = db.plan().goals().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val budgets: StateFlow<List<BudgetEntity>> = db.plan().budgets().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val assets: StateFlow<List<AssetEntity>> = db.plan().assets().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val lots: StateFlow<List<InvestmentLotEntity>> = db.plan().allLots().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val prices: StateFlow<List<AssetPriceEntity>> = db.plan().latestPrices().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     /** Runs a write; maps engine errors to a code the UI localizes. Never auto-retries. */
     fun write(onDone: () -> Unit = {}, onError: (String) -> Unit = {}, block: suspend LedgerService.() -> Unit) {
@@ -148,6 +168,9 @@ class MainViewModel(private val session: SessionManager, val prefs: Prefs) : Vie
                 onError("INVALID")
             } catch (e: android.database.SQLException) {
                 onError(e.message?.substringBefore(" (")?.takeIf { it.startsWith("LEDGER") } ?: "DB")
+            } catch (e: IllegalStateException) {
+                // The app locked during the write; the transaction was rolled back with the close.
+                if (session.isUnlocked) onError("DB")
             }
         }
     }

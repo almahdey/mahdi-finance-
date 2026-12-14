@@ -51,12 +51,15 @@ class AppFlowTest {
         assertEquals(LockState.UNLOCKED, app().session.state.value)
 
         rule.onNodeWithText("More").performClick()
-        waitFor("Accounts")
+        waitFor("Money", 10_000) // a group title that only the More screen shows
+        rule.waitForIdle()
         rule.onNodeWithText("Accounts").performClick()
         waitFor("Cash on Hand — IQD", 10_000)
+        rule.waitForIdle()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
 
-        waitFor("Accounts", 10_000)
+        waitFor("Money", 10_000)
+        rule.waitForIdle()
         rule.onNode(hasScrollAction()).performScrollToNode(hasText("Lock now"))
         rule.onNodeWithText("Lock now").performClick()
         rule.waitUntil(10_000) { app().session.state.value == LockState.LOCKED }

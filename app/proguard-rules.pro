@@ -11,3 +11,6 @@
 -keepclasseswithmembers class com.mahdi.finance.** { kotlinx.serialization.KSerializer serializer(...); }
 # Strip android.util.Log in release
 -assumenosideeffects class android.util.Log { public static *** d(...); public static *** v(...); public static *** i(...); public static *** w(...); public static *** e(...); }
+# App and engine code is small: keep it un-obfuscated so stack traces stay readable and the
+# same release build can be exercised by the on-device test suite. R8 still shrinks libraries.
+-keep class com.mahdi.finance.** { *; }

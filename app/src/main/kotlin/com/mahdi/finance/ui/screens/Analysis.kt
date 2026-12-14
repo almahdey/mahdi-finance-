@@ -96,9 +96,9 @@ fun AnalysisScreen(vm: MainViewModel, nav: NavHostController) {
     val ui by vm.ui.collectAsState()
     val hide by vm.prefs.hideBalances.collectAsState()
     var month by remember { mutableStateOf(YearMonth.now()) }
-    val pnl by remember(month) { vm.db.ledger().pnl(month.atDay(1).toString(), month.atEndOfMonth().toString()) }.collectAsState(emptyList())
+    val pnl by remember(month) { vm.live { it.ledger().pnl(month.atDay(1).toString(), month.atEndOfMonth().toString()) } }.collectAsState(emptyList())
     val trendFrom = remember(month) { month.minusMonths(5) }
-    val daily by remember(month) { vm.db.ledger().daily(trendFrom.atDay(1).toString(), month.atEndOfMonth().toString()) }.collectAsState(emptyList())
+    val daily by remember(month) { vm.live { it.ledger().daily(trendFrom.atDay(1).toString(), month.atEndOfMonth().toString()) } }.collectAsState(emptyList())
     val ar = isArabic()
 
     val expenses = pnl.mapNotNull { r -> ui.byId[r.accountId]?.takeIf { it.type == "EXPENSE" }?.let { it to r.book } }.filter { it.second != 0L }.sortedByDescending { it.second }
@@ -206,8 +206,8 @@ fun CalendarScreen(vm: MainViewModel, nav: NavHostController) {
     var selected by remember { mutableStateOf(LocalDate.now()) }
     val from = month.atDay(1).toString()
     val to = month.atEndOfMonth().toString()
-    val daily by remember(month) { vm.db.ledger().daily(from, to) }.collectAsState(emptyList())
-    val txns by remember(month) { vm.db.txns().between(from, to) }.collectAsState(emptyList())
+    val daily by remember(month) { vm.live { it.ledger().daily(from, to) } }.collectAsState(emptyList())
+    val txns by remember(month) { vm.live { it.txns().between(from, to) } }.collectAsState(emptyList())
     val planned = sessions.filter { it.status == "PLANNED" }
     val dayMap = daily.associateBy { it.day }
 

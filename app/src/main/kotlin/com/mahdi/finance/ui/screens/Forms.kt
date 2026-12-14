@@ -109,7 +109,7 @@ fun TxnFormScreen(vm: MainViewModel, nav: NavHostController, type: TxnType, txnI
     LaunchedEffect(txnId, ui.ready) {
         if (!ui.ready || s.loaded) return@LaunchedEffect
         s.loaded = true
-        if (txnId != null) vm.service.currentForm(txnId)?.let { load(s, it, ui) }
+        if (txnId != null) vm.read { vm.service.currentForm(txnId) }?.let { load(s, it, ui) }
         else {
             if (type == TxnType.EXPENSE || type == TxnType.INCOME || type == TxnType.TRANSFER) s.account = ui.cashLike.firstOrNull()?.id
             extra.toLongOrNull()?.let {

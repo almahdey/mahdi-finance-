@@ -52,6 +52,9 @@ android {
         }
     }
 
+    // CI runs the device tests against the minified release build that is shipped.
+    testBuildType = providers.gradleProperty("mahdi.testBuildType").getOrElse("debug")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -185,7 +185,7 @@ fun BudgetsScreen(vm: MainViewModel, nav: NavHostController) {
     val hide by vm.prefs.hideBalances.collectAsState()
     val budgets by vm.budgets.collectAsState()
     val month = remember { YearMonth.now() }
-    val pnl by remember { vm.db.ledger().pnl(month.atDay(1).toString(), month.atEndOfMonth().toString()) }.collectAsState(emptyList())
+    val pnl by remember { vm.live { it.ledger().pnl(month.atDay(1).toString(), month.atEndOfMonth().toString()) } }.collectAsState(emptyList())
     var add by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val ar = isArabic()

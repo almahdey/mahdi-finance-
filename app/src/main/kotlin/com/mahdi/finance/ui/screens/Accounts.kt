@@ -145,7 +145,7 @@ fun NewAccountScreen(vm: MainViewModel, nav: NavHostController) {
 fun AccountDetailScreen(vm: MainViewModel, nav: NavHostController, id: Long) {
     val ui by vm.ui.collectAsState()
     val hide by vm.prefs.hideBalances.collectAsState()
-    val txns by remember(id) { vm.db.txns().forAccount(id) }.collectAsState(emptyList())
+    val txns by remember(id) { vm.live { it.txns().forAccount(id) } }.collectAsState(emptyList())
     val a = ui.byId[id] ?: return
     val ar = isArabic()
     var rename by remember { mutableStateOf(false) }

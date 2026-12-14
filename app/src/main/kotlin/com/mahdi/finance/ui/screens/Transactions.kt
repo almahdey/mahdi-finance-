@@ -57,7 +57,7 @@ fun TransactionsScreen(vm: MainViewModel, nav: NavHostController) {
     val hide by vm.prefs.hideBalances.collectAsState()
     var q by remember { mutableStateOf("") }
     var type by remember { mutableStateOf("") }
-    val list by remember(q, type) { vm.db.txns().list(q.trim(), type, 500) }.collectAsState(emptyList())
+    val list by remember(q, type) { vm.live { it.txns().list(q.trim(), type, 500) } }.collectAsState(emptyList())
     Column(Modifier.fillMaxSize()) {
         MfTopBar(stringResource(R.string.transactions), { nav.popBackStack() })
         Column(Modifier.padding(horizontal = 16.dp)) {
@@ -91,9 +91,11 @@ fun TransactionDetailScreen(vm: MainViewModel, nav: NavHostController, id: Long)
     val ar = isArabic()
 
     LaunchedEffect(id, reload) {
-        txn = vm.db.txns().byId(id)
-        entries = vm.db.ledger().entriesOfTxn(id).map { EntryView(it, vm.db.ledger().lines(it.id)) }
-        versions = vm.db.txns().versions(id)
+        vm.read { db ->
+            txn = db.txns().byId(id)
+            entries = db.ledger().entriesOfTxn(id).map { EntryView(it, db.ledger().lines(it.id)) }
+            versions = db.txns().versions(id)
+        }
     }
     val t = txn
     Column(Modifier.fillMaxSize()) {

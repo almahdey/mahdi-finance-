@@ -68,8 +68,8 @@ fun HomeScreen(vm: MainViewModel, nav: NavHostController) {
     val ui by vm.ui.collectAsState()
     val hide by vm.prefs.hideBalances.collectAsState()
     val month = remember { YearMonth.now() }
-    val pnl by remember { vm.db.ledger().pnl(month.atDay(1).toString(), month.atEndOfMonth().toString()) }.collectAsState(emptyList())
-    val recent by remember { vm.db.txns().list("", "", 6) }.collectAsState(emptyList())
+    val pnl by remember { vm.live { it.ledger().pnl(month.atDay(1).toString(), month.atEndOfMonth().toString()) } }.collectAsState(emptyList())
+    val recent by remember { vm.live { it.txns().list("", "", 6) } }.collectAsState(emptyList())
     val book = ui.book
     val income = pnl.filter { ui.byId[it.accountId]?.type == "INCOME" }.sumOf { -it.book }
     val expense = pnl.filter { ui.byId[it.accountId]?.type == "EXPENSE" }.sumOf { it.book }

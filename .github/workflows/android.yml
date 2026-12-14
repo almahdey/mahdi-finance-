@@ -53,8 +53,8 @@ jobs:
             echo "stable signing key: no (per-run debug key)"
           fi
 
-      - name: App — unit tests, debug APK, lint
-        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --stacktrace
+      - name: App — unit tests, debug + release APKs, lint
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug --stacktrace
 
       - name: Test and lint summary
         if: always()
@@ -77,15 +77,18 @@ jobs:
           PY
 
       - name: APK checksum
-        run: sha256sum app/build/outputs/apk/debug/*.apk | tee app/build/outputs/apk/debug/SHA256SUMS.txt
+        run: |
+          mkdir -p apk-out
+          cp app/build/outputs/apk/release/*.apk apk-out/mahdi-finance-${{ github.run_number }}.apk
+          cp app/build/outputs/apk/debug/*.apk apk-out/mahdi-finance-${{ github.run_number }}-debug.apk
+          (cd apk-out && sha256sum *.apk | tee SHA256SUMS.txt)
+          ls -l apk-out
 
       - name: Upload APK
         uses: actions/upload-artifact@v5
         with:
-          name: mahdi-finance-${{ github.run_number }}-debug
-          path: |
-            app/build/outputs/apk/debug/*.apk
-            app/build/outputs/apk/debug/SHA256SUMS.txt
+          name: mahdi-finance-${{ github.run_number }}
+          path: apk-out/
           if-no-files-found: error
           retention-days: 30
 
@@ -131,7 +134,9 @@ jobs:
           arch: x86_64
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
-          script: ./gradlew :app:connectedDebugAndroidTest --stacktrace
+          script: |
+            adb logcat -c
+            ./gradlew :app:connectedReleaseAndroidTest -Pmahdi.testBuildType=release --stacktrace || (adb logcat -d -v brief AndroidRuntime:E TestRunner:E '*:F' > device-logcat.txt; exit 1)
 
       - name: Device test summary
         if: always()
@@ -144,10 +149,13 @@ jobs:
               for s in ([r] if r.tag == "testsuite" else r.findall("testsuite")):
                   t += int(s.get("tests", 0)); f += int(s.get("failures", 0)); e += int(s.get("errors", 0))
                   for c in s.findall("testcase"):
-                      bad = c.find("failure") is not None or c.find("error") is not None
-                      print(("FAIL " if bad else "pass ") + c.get("classname", "").split(".")[-1] + "." + c.get("name", ""))
+                      bad = c.find("failure") if c.find("failure") is not None else c.find("error")
+                      print(("FAIL " if bad is not None else "pass ") + c.get("classname", "").split(".")[-1] + "." + c.get("name", ""))
+                      if bad is not None:
+                          print("\n".join((bad.text or bad.get("message", "")).splitlines()[:25]))
           print(f"device tests: {t} run, {f} failed, {e} errors")
           PY
+          [ -f device-logcat.txt ] && tail -80 device-logcat.txt || true
 
       - name: Upload device test reports
         if: always()
@@ -171,7 +179,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@v5
         with:
-          name: mahdi-finance-${{ github.run_number }}-debug
+          name: mahdi-finance-${{ github.run_number }}
           path: apk
 
       - name: Publish pre-release
@@ -180,8 +188,7 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           TAG="preview-${GITHUB_REF_NAME//\//-}"
-          cp apk/*.apk "apk/mahdi-finance-${GITHUB_RUN_NUMBER}.apk"
-          rm -f apk/app-debug.apk
+          rm -f apk/*-debug.apk
           (cd apk && sha256sum mahdi-finance-*.apk > SHA256SUMS.txt)
           gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
           {
