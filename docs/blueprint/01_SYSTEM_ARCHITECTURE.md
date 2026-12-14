@@ -71,7 +71,7 @@ flowchart TB
 
 | Module | Type | Responsibility | Testable in this container? |
 |---|---|---|---|
-| `:core:money` | JVM | `Money(amountMinor: Long, currency: CurrencyCode)`, `Currency(exponent)`, `DecimalRate`, conversion with explicit `RoundingMode.HALF_EVEN`, largest-remainder allocation | **Yes** |
+| `:core:money` | JVM | `Money(amountMinor: Long, currency: CurrencyCode)`, `Currency(exponent)`, `DecimalRate`, conversion with explicit `RoundingMode.HALF_EVEN`, largest-remainder allocation; *(Rev 3)* IQD exponent 0; conformance = `vectors/money_fx_v1.json` (`05_…` §5) | **Yes** |
 | `:core:ledger` | JVM | `JournalEntryDraft`, `PostingEngine.validate()`, workflow templates (W-01…W-26), lot matching FIFO/AVG incl. digital assets (BigInteger quantities), settlement matching, edit/version engine with lot replay (W-20) | **Yes** |
 | `:core:reporting` | JVM | Trial balance, balance sheet, income statement (accrual), cash-flow statement (direct method), net worth (book + market), available cash, allocations, forecast scenarios, deterministic insight rules | **Yes** |
 | `:core:backup-format` | JVM | `.mfbk` read/write, header/manifest, chunked AES-256-GCM, integrity checks (javax.crypto) | **Yes** |

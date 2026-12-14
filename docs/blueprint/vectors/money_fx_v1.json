@@ -1,0 +1,973 @@
+{
+ "name": "MAHDI FINANCE money/FX golden vectors",
+ "version": 1,
+ "spec": "docs/blueprint/05_FINANCIAL_POSITION_PRECISION_FX.md §5 (Rev 3)",
+ "book_currency": "IQD",
+ "rounding": "HALF_EVEN (symmetric); applied once per stored value",
+ "currencies": {
+  "IQD": 0,
+  "USD": 2,
+  "EUR": 2
+ },
+ "assets": {
+  "BTC": 8,
+  "ETH": 18
+ },
+ "long_range": [
+  -9223372036854775808,
+  9223372036854775807
+ ],
+ "vectors": [
+  {
+   "id": "RD-01",
+   "op": "round",
+   "num": "1",
+   "den": "2",
+   "expect": 0
+  },
+  {
+   "id": "RD-02",
+   "op": "round",
+   "num": "3",
+   "den": "2",
+   "expect": 2
+  },
+  {
+   "id": "RD-03",
+   "op": "round",
+   "num": "5",
+   "den": "2",
+   "expect": 2
+  },
+  {
+   "id": "RD-04",
+   "op": "round",
+   "num": "-1",
+   "den": "2",
+   "expect": 0
+  },
+  {
+   "id": "RD-05",
+   "op": "round",
+   "num": "-3",
+   "den": "2",
+   "expect": -2
+  },
+  {
+   "id": "RD-06",
+   "op": "round",
+   "num": "-5",
+   "den": "2",
+   "expect": -2
+  },
+  {
+   "id": "RD-07",
+   "op": "round",
+   "num": "24999999",
+   "den": "10000000",
+   "expect": 2
+  },
+  {
+   "id": "RD-08",
+   "op": "round",
+   "num": "25000001",
+   "den": "10000000",
+   "expect": 3
+  },
+  {
+   "id": "RD-09",
+   "op": "round",
+   "num": "131",
+   "den": "2",
+   "expect": 66
+  },
+  {
+   "id": "RD-10",
+   "op": "round",
+   "num": "-131",
+   "den": "2",
+   "expect": -66
+  },
+  {
+   "id": "PA-01",
+   "op": "parse",
+   "input": "1500",
+   "unit": "IQD",
+   "expect": 1500
+  },
+  {
+   "id": "PA-02",
+   "op": "parse",
+   "input": "1,500,000",
+   "unit": "IQD",
+   "expect": 1500000
+  },
+  {
+   "id": "PA-03",
+   "op": "parse",
+   "input": "١٬٥٠٠",
+   "unit": "IQD",
+   "expect": 1500,
+   "note": "Arabic-Indic digits and Arabic thousands separator"
+  },
+  {
+   "id": "PA-04",
+   "op": "parse",
+   "input": "1500.5",
+   "unit": "IQD",
+   "expect_error": "PRECISION"
+  },
+  {
+   "id": "PA-05",
+   "op": "parse",
+   "input": "1500.0",
+   "unit": "IQD",
+   "expect": 1500,
+   "note": "trailing zero fraction carries no extra precision"
+  },
+  {
+   "id": "PA-06",
+   "op": "parse",
+   "input": "12.3",
+   "unit": "USD",
+   "expect": 1230
+  },
+  {
+   "id": "PA-07",
+   "op": "parse",
+   "input": "12.345",
+   "unit": "USD",
+   "expect_error": "PRECISION"
+  },
+  {
+   "id": "PA-08",
+   "op": "parse",
+   "input": "٠٫٥",
+   "unit": "USD",
+   "expect": 50,
+   "note": "Arabic decimal separator U+066B"
+  },
+  {
+   "id": "PA-09",
+   "op": "parse",
+   "input": "۱۲٫۳۴",
+   "unit": "USD",
+   "expect": 1234,
+   "note": "Extended Arabic-Indic digits"
+  },
+  {
+   "id": "PA-10",
+   "op": "parse",
+   "input": "0.00000001",
+   "unit": "BTC",
+   "expect": 1
+  },
+  {
+   "id": "PA-11",
+   "op": "parse",
+   "input": "0.000000001",
+   "unit": "BTC",
+   "expect_error": "PRECISION"
+  },
+  {
+   "id": "PA-12",
+   "op": "parse",
+   "input": "1.234567890123456789",
+   "unit": "ETH",
+   "expect": 1234567890123456789
+  },
+  {
+   "id": "PA-13",
+   "op": "parse",
+   "input": "-5",
+   "unit": "IQD",
+   "expect_error": "FORMAT"
+  },
+  {
+   "id": "PA-14",
+   "op": "parse",
+   "input": "1e3",
+   "unit": "IQD",
+   "expect_error": "FORMAT"
+  },
+  {
+   "id": "PA-15",
+   "op": "parse",
+   "input": "1.2.3",
+   "unit": "USD",
+   "expect_error": "FORMAT"
+  },
+  {
+   "id": "PA-16",
+   "op": "parse",
+   "input": "",
+   "unit": "IQD",
+   "expect_error": "FORMAT"
+  },
+  {
+   "id": "PA-17",
+   "op": "parse",
+   "input": "92233720368547758.08",
+   "unit": "USD",
+   "expect_error": "OVERFLOW"
+  },
+  {
+   "id": "PA-18",
+   "op": "parse",
+   "input": "10000",
+   "unit": "ETH",
+   "expect": 10000000000000000000000,
+   "note": "10,000 ETH = 10^22 wei; BigInteger, no overflow"
+  },
+  {
+   "id": "PA-19",
+   "op": "parse",
+   "input": "12.3",
+   "unit": "IQD",
+   "expect_error": "PRECISION"
+  },
+  {
+   "id": "RT-01",
+   "op": "rate",
+   "input": "1310",
+   "expect": "1310"
+  },
+  {
+   "id": "RT-02",
+   "op": "rate",
+   "input": "1310.50",
+   "expect": "1310.5"
+  },
+  {
+   "id": "RT-03",
+   "op": "rate",
+   "input": "0",
+   "expect_error": "NON_POSITIVE"
+  },
+  {
+   "id": "RT-04",
+   "op": "rate",
+   "input": "-1310",
+   "expect_error": "FORMAT"
+  },
+  {
+   "id": "RT-05",
+   "op": "rate",
+   "input": "0.000000000000000001",
+   "expect": "0.000000000000000001"
+  },
+  {
+   "id": "RT-06",
+   "op": "rate",
+   "input": "1.0000000000000000001",
+   "expect_error": "SCALE"
+  },
+  {
+   "id": "RT-07",
+   "op": "rate",
+   "input": "١٣١٠٫٢٥",
+   "expect": "1310.25"
+  },
+  {
+   "id": "CV-01",
+   "op": "convert",
+   "amount_minor": 12600,
+   "from_": "USD",
+   "to": "IQD",
+   "rate": "1310",
+   "direction": "multiply",
+   "expect": 165060,
+   "note": "USD 126.00 @1,310"
+  },
+  {
+   "id": "CV-02",
+   "op": "convert",
+   "amount_minor": 1,
+   "from_": "USD",
+   "to": "IQD",
+   "rate": "1309.6667",
+   "direction": "multiply",
+   "expect": 13,
+   "note": "13.096667 -> 13"
+  },
+  {
+   "id": "CV-03",
+   "op": "convert",
+   "amount_minor": 5,
+   "from_": "USD",
+   "to": "IQD",
+   "rate": "1310",
+   "direction": "multiply",
+   "expect": 66,
+   "note": "65.5 tie -> even 66"
+  },
+  {
+   "id": "CV-04",
+   "op": "convert",
+   "amount_minor": 15,
+   "from_": "USD",
+   "to": "IQD",
+   "rate": "1310",
+   "direction": "multiply",
+   "expect": 196,
+   "note": "196.5 tie -> even 196"
+  },
+  {
+   "id": "CV-05",
+   "op": "convert",
+   "amount_minor": 3,
+   "from_": "USD",
+   "to": "IQD",
+   "rate": "1310.05",
+   "direction": "multiply",
+   "expect": 39,
+   "note": "39.3015 -> 39"
+  },
+  {
+   "id": "CV-06",
+   "op": "convert",
+   "amount_minor": 33333,
+   "from_": "USD",
+   "to": "IQD",
+   "rate": "1320.013200132001320013",
+   "direction": "multiply",
+   "expect": 440000,
+   "note": "informational deal rate (18 dp) reproduces the IQD actually paid"
+  },
+  {
+   "id": "CV-07",
+   "op": "convert",
+   "amount_minor": 100000000000,
+   "from_": "USD",
+   "to": "IQD",
+   "rate": "1310",
+   "direction": "multiply",
+   "expect": 1310000000000,
+   "note": "USD 1e9"
+  },
+  {
+   "id": "CV-08",
+   "op": "convert",
+   "amount_minor": 46000,
+   "from_": "EUR",
+   "to": "IQD",
+   "rate": "1420.433",
+   "direction": "multiply",
+   "expect": 653399,
+   "note": "cross rate EUR/USD 1.0843 x USD/IQD 1310 = 1420.433 (exact product); 653,399.18"
+  },
+  {
+   "id": "CV-09",
+   "op": "convert",
+   "amount_minor": 1000000,
+   "from_": "IQD",
+   "to": "USD",
+   "rate": "1310",
+   "direction": "divide",
+   "expect": 76336,
+   "note": "IQD 1,000,000 -> USD 763.36 (763.3587...)"
+  },
+  {
+   "id": "CV-10",
+   "op": "convert",
+   "amount_minor": 655,
+   "from_": "IQD",
+   "to": "USD",
+   "rate": "1310",
+   "direction": "divide",
+   "expect": 50,
+   "note": "exact 0.50 USD"
+  },
+  {
+   "id": "CV-11",
+   "op": "convert",
+   "amount_minor": 1,
+   "from_": "IQD",
+   "to": "USD",
+   "rate": "1310",
+   "direction": "divide",
+   "expect": 0,
+   "note": "below half a cent"
+  },
+  {
+   "id": "CV-12",
+   "op": "convert",
+   "amount_minor": 900000000000000000,
+   "from_": "USD",
+   "to": "IQD",
+   "rate": "1310",
+   "direction": "multiply",
+   "expect_error": "OVERFLOW",
+   "note": "1.179e19 IQD exceeds Long"
+  },
+  {
+   "id": "QA-01",
+   "op": "quantity_amount",
+   "quantity": "7.5",
+   "unit_price": "3333",
+   "currency": "IQD",
+   "expect": 24998,
+   "note": "7.5 h x IQD 3,333/h = 24,997.5 -> 24,998"
+  },
+  {
+   "id": "QA-02",
+   "op": "quantity_amount",
+   "quantity": "7.25",
+   "unit_price": "12.50",
+   "currency": "USD",
+   "expect": 9062,
+   "note": "7.25 h x USD 12.50/h = 90.625 -> 90.62"
+  },
+  {
+   "id": "AL-01",
+   "op": "allocate",
+   "total": 196,
+   "weights": [
+    "5",
+    "5",
+    "5"
+   ],
+   "expect": [
+    66,
+    65,
+    65
+   ],
+   "note": "three USD 0.05 lines @1,310: per-line rounding would give 198 vs total 196"
+  },
+  {
+   "id": "AL-02",
+   "op": "allocate",
+   "total": 13105,
+   "weights": [
+    "333",
+    "333",
+    "334"
+   ],
+   "expect": [
+    4364,
+    4364,
+    4377
+   ],
+   "note": "USD 10.00 split 3.33/3.33/3.34 @1,310.5"
+  },
+  {
+   "id": "AL-03",
+   "op": "allocate",
+   "total": 10000,
+   "weights": [
+    "1",
+    "1",
+    "1"
+   ],
+   "expect": [
+    3334,
+    3333,
+    3333
+   ],
+   "note": "split IQD 10,000 three ways"
+  },
+  {
+   "id": "AL-04",
+   "op": "allocate",
+   "total": 0,
+   "weights": [
+    "1",
+    "2"
+   ],
+   "expect": [
+    0,
+    0
+   ]
+  },
+  {
+   "id": "AL-05",
+   "op": "allocate",
+   "total": 100,
+   "weights": [
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1",
+    "1"
+   ],
+   "expect": [
+    15,
+    15,
+    14,
+    14,
+    14,
+    14,
+    14
+   ],
+   "note": "ties go to lower index"
+  },
+  {
+   "id": "AL-06",
+   "op": "allocate",
+   "total": 379505,
+   "weights": [
+    "300000",
+    "2000"
+   ],
+   "expect": [
+    376992,
+    2513
+   ],
+   "note": "W-24: lot relief split between moved BTC and fee"
+  },
+  {
+   "id": "RL-01",
+   "op": "relieve",
+   "book": 2620000,
+   "out": "40000",
+   "balance": "200000",
+   "expect": 524000,
+   "note": "G-09 E3"
+  },
+  {
+   "id": "RL-02",
+   "op": "relieve",
+   "book": 2233500,
+   "out": "33333",
+   "balance": "170000",
+   "expect": 437937,
+   "note": "P-7: 437,936.797... -> 437,937"
+  },
+  {
+   "id": "RL-03",
+   "op": "relieve",
+   "book": 1795563,
+   "out": "136667",
+   "balance": "136667",
+   "expect": 1795563,
+   "note": "empties the pool: all remaining book"
+  },
+  {
+   "id": "RL-04",
+   "op": "relieve",
+   "book": 1256640,
+   "out": "400000",
+   "balance": "1000000",
+   "expect": 502656,
+   "note": "W-22 FIFO lot"
+  },
+  {
+   "id": "RL-05",
+   "op": "relieve",
+   "book": 502656,
+   "out": "302000",
+   "balance": "400000",
+   "expect": 379505,
+   "note": "W-24 lot: 379,505.28 -> 379,505"
+  },
+  {
+   "id": "RL-06",
+   "op": "relieve",
+   "book": 3,
+   "out": "1",
+   "balance": "2",
+   "expect": 2,
+   "note": "1.5 -> 2"
+  },
+  {
+   "id": "RL-07",
+   "op": "relieve",
+   "book": 5,
+   "out": "1",
+   "balance": "2",
+   "expect": 2,
+   "note": "2.5 -> 2"
+  },
+  {
+   "id": "VA-01",
+   "op": "value",
+   "quantity_atomic": "1234567",
+   "asset": "BTC",
+   "price": "96120.55",
+   "fx": "1310",
+   "to": "IQD",
+   "expect": 1554541,
+   "note": "1,554,541.0936"
+  },
+  {
+   "id": "VA-02",
+   "op": "value",
+   "quantity_atomic": "1234567890123456789",
+   "asset": "ETH",
+   "price": "3456.78",
+   "fx": "1310",
+   "to": "IQD",
+   "expect": 5590595,
+   "note": "5,590,594.7645"
+  },
+  {
+   "id": "VA-03",
+   "op": "value",
+   "quantity_atomic": "10000000000000000000000",
+   "asset": "ETH",
+   "price": "3000",
+   "fx": "1310",
+   "to": "IQD",
+   "expect": 39300000000,
+   "note": "10,000 ETH"
+  },
+  {
+   "id": "VA-04",
+   "op": "value",
+   "quantity_atomic": "420",
+   "asset": "BTC",
+   "price": "90000",
+   "fx": "1300",
+   "to": "IQD",
+   "expect": 491,
+   "note": "network fee 420 sat: 491.4"
+  },
+  {
+   "id": "VA-05",
+   "op": "value",
+   "quantity_atomic": "1",
+   "asset": "BTC",
+   "price": "90000",
+   "fx": "1300",
+   "to": "IQD",
+   "expect": 1,
+   "note": "1 sat: 1.17"
+  },
+  {
+   "id": "VA-06",
+   "op": "value",
+   "quantity_atomic": "1",
+   "asset": "ETH",
+   "price": "3000",
+   "fx": "1300",
+   "to": "IQD",
+   "expect": 0,
+   "note": "1 wei"
+  },
+  {
+   "id": "VA-07",
+   "op": "value",
+   "quantity_atomic": "398000",
+   "asset": "BTC",
+   "price": "90000",
+   "fx": "1300",
+   "to": "IQD",
+   "expect": 465660,
+   "note": "valuation example"
+  },
+  {
+   "id": "VA-08",
+   "op": "value",
+   "quantity_atomic": "70000000000000000",
+   "asset": "ETH",
+   "price": "3000",
+   "fx": "1300",
+   "to": "IQD",
+   "expect": 273000,
+   "note": "valuation example"
+  },
+  {
+   "id": "VA-09",
+   "op": "value",
+   "quantity_atomic": "500000000000000",
+   "asset": "ETH",
+   "price": "3000",
+   "fx": "1310",
+   "to": "IQD",
+   "expect": 1965,
+   "note": "W-26 reward"
+  },
+  {
+   "id": "DS-01",
+   "op": "report_convert",
+   "lines_minor": [
+    250,
+    500,
+    750
+   ],
+   "from_": "IQD",
+   "to": "USD",
+   "rate": "1310",
+   "expect": {
+    "lines": [
+     19,
+     38,
+     58
+    ],
+    "total": 115
+   },
+   "note": "exact 19.084/38.168/57.252 cents; per-line rounding 114 vs total 115"
+  },
+  {
+   "id": "DQ-01",
+   "op": "display_quantity",
+   "quantity_atomic": "1234567890123456789",
+   "asset": "ETH",
+   "digits": 6,
+   "expect": {
+    "text": "1.234567",
+    "approx": true
+   }
+  },
+  {
+   "id": "DQ-02",
+   "op": "display_quantity",
+   "quantity_atomic": "999999999999999999",
+   "asset": "ETH",
+   "digits": 6,
+   "expect": {
+    "text": "0.999999",
+    "approx": true
+   }
+  },
+  {
+   "id": "DQ-03",
+   "op": "display_quantity",
+   "quantity_atomic": "100000000",
+   "asset": "BTC",
+   "digits": 8,
+   "expect": {
+    "text": "1.00000000",
+    "approx": false
+   }
+  },
+  {
+   "id": "OV-01",
+   "op": "add",
+   "a": 9223372036854775807,
+   "b": 1,
+   "expect_error": "OVERFLOW"
+  },
+  {
+   "id": "OV-02",
+   "op": "add",
+   "a": -9223372036854775808,
+   "b": 1,
+   "expect": -9223372036854775807
+  },
+  {
+   "id": "PS-01",
+   "op": "pool_sequence",
+   "currency": "USD",
+   "events": [
+    {
+     "acct": "CASH",
+     "type": "in",
+     "amount": 100000,
+     "value": 1320000
+    },
+    {
+     "acct": "CASH",
+     "type": "in",
+     "amount": 100000,
+     "rate": "1300"
+    },
+    {
+     "acct": "CASH",
+     "type": "out",
+     "amount": 40000,
+     "rate": "1300"
+    },
+    {
+     "acct": "CASH",
+     "type": "out",
+     "amount": 60000,
+     "value": 798000
+    },
+    {
+     "acct": "CASH",
+     "type": "transfer",
+     "to": "BANK",
+     "amount": 30000
+    },
+    {
+     "acct": "CASH",
+     "type": "out",
+     "amount": 70000,
+     "rate": "1325"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "relieved": 0,
+      "value": 1320000,
+      "fx": 0,
+      "book_change": 1320000
+     },
+     {
+      "relieved": 0,
+      "value": 1300000,
+      "fx": 0,
+      "book_change": 1300000
+     },
+     {
+      "relieved": 524000,
+      "value": 520000,
+      "fx": -4000,
+      "book_change": -524000
+     },
+     {
+      "relieved": 786000,
+      "value": 798000,
+      "fx": 12000,
+      "book_change": -786000
+     },
+     {
+      "relieved": 393000,
+      "value": 393000,
+      "fx": 0,
+      "book_change": -393000
+     },
+     {
+      "relieved": 917000,
+      "value": 927500,
+      "fx": 10500,
+      "book_change": -917000
+     }
+    ],
+    "final": {
+     "CASH": [
+      0,
+      0
+     ],
+     "BANK": [
+      30000,
+      393000
+     ]
+    },
+    "fx_total": 18500,
+    "unrealized_at": {
+     "rate": "1340",
+     "CASH": 0,
+     "BANK": 9000
+    }
+   },
+   "note": "G-09"
+  },
+  {
+   "id": "PS-02",
+   "op": "pool_sequence",
+   "currency": "USD",
+   "events": [
+    {
+     "acct": "A",
+     "type": "in",
+     "amount": 100000,
+     "rate": "1320"
+    },
+    {
+     "acct": "A",
+     "type": "in",
+     "amount": 70000,
+     "rate": "1305"
+    },
+    {
+     "acct": "A",
+     "type": "out",
+     "amount": 33333,
+     "rate": "1300"
+    },
+    {
+     "acct": "A",
+     "type": "out",
+     "amount": 136667,
+     "rate": "1310"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "relieved": 0,
+      "value": 1320000,
+      "fx": 0,
+      "book_change": 1320000
+     },
+     {
+      "relieved": 0,
+      "value": 913500,
+      "fx": 0,
+      "book_change": 913500
+     },
+     {
+      "relieved": 437937,
+      "value": 433329,
+      "fx": -4608,
+      "book_change": -437937
+     },
+     {
+      "relieved": 1795563,
+      "value": 1790338,
+      "fx": -5225,
+      "book_change": -1795563
+     }
+    ],
+    "final": {
+     "A": [
+      0,
+      0
+     ]
+    },
+    "fx_total": -9833
+   },
+   "note": "P-7 non-terminating relief"
+  },
+  {
+   "id": "PS-03",
+   "op": "pool_sequence",
+   "currency": "USD",
+   "events": [
+    {
+     "acct": "BANK",
+     "type": "in",
+     "amount": 10000,
+     "rate": "1310"
+    },
+    {
+     "acct": "BANK",
+     "type": "out",
+     "amount": 15000,
+     "rate": "1320"
+    },
+    {
+     "acct": "BANK",
+     "type": "in",
+     "amount": 8000,
+     "rate": "1300"
+    }
+   ],
+   "expect": {
+    "events": [
+     {
+      "relieved": 0,
+      "value": 131000,
+      "fx": 0,
+      "book_change": 131000
+     },
+     {
+      "relieved": 131000,
+      "value": 198000,
+      "fx": 1000,
+      "book_change": -197000
+     },
+     {
+      "relieved": -66000,
+      "value": 104000,
+      "fx": 1000,
+      "book_change": 105000
+     }
+    ],
+    "final": {
+     "BANK": [
+      3000,
+      39000
+     ]
+    },
+    "fx_total": 2000
+   },
+   "note": "overdraft crossing zero in both directions"
+  }
+ ]
+}

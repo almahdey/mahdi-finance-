@@ -46,7 +46,7 @@ erDiagram
 
   CURRENCY {
     text code PK "ISO 4217 e.g. IQD"
-    int exponent "minor-unit digits: IQD 3, USD 2, JPY 0"
+    int exponent "recording-unit digits: IQD 0 (whole dinars), USD 2"
     text symbol
     text name_en
     text name_ar
@@ -57,7 +57,7 @@ erDiagram
     int id PK
     text base_code FK "1 unit of quote = rate x base"
     text quote_code FK
-    text rate "decimal string, >0"
+    text rate "canonical decimal, >0, <=18 dp (05 §5)"
     text rate_date "ISO date"
     text source "MANUAL | TRANSACTION | IMPORT"
     int created_at
@@ -414,7 +414,7 @@ CREATE TRIGGER trg_entry_insert_draft_only
 BEFORE INSERT ON journal_entry WHEN NEW.status <> 'DRAFT'
 BEGIN SELECT RAISE(ABORT, 'LEDGER_POST_VIA_DRAFT_ONLY'); END;
 
--- T1: DRAFT→POSTED only if ≥ 2 lines, balanced in book currency (fils), and,
+-- T1: DRAFT→POSTED only if ≥ 2 lines, balanced in book currency (dinars), and,
 --     when all lines share one currency, balanced in that currency too
 CREATE TRIGGER trg_entry_post_balanced
 BEFORE UPDATE OF status ON journal_entry

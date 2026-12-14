@@ -121,7 +121,7 @@ There are no period-closing entries. Personal books do not need them, and the in
 
 **Fiat currencies (D-04, accepted 2026-12-14):**
 
-- Seeded active: **IQD** (exponent 3 per ISO 4217) and **USD** (2).
+- Seeded active: **IQD** (exponent **0**: whole dinars, owner decision 2026-12-14) and **USD** (2). *(Rev 3)*
 - Available to activate: EUR, SAR, AED, KWD (3), JOD (3), TRY, IRR, GBP, and more.
 
 **Digital assets** (separate catalogue `asset`, see `13_…`):
@@ -130,8 +130,8 @@ There are no period-closing entries. Personal books do not need them, and the in
 - Available: USDT (6 by default), plus user-defined tokens (0–18 decimals).
 - Digital assets are never used as a transaction or book currency.
 
-- The **storage exponent** follows ISO 4217 and is locked after first use.
-- The **display decimals** are a separate user preference. For example, IQD is stored with 3 decimals (fils) but displayed with 0 by default, because fils are not used in practice.
+- The **recording exponent** is the unit amounts are recorded in. It is ISO 4217 by default, except **IQD = 0** (whole dinars, owner decision; no fils). It is locked after first use. *(Rev 3)*
+- Display shows stored values exactly (IQD without decimals, USD with 2). Converted values follow `05_…` §5.2 R-6.
 
 ## 4. Book (base) currency
 

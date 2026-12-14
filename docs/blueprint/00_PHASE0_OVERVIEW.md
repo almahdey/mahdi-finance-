@@ -3,8 +3,8 @@
 | Item | Value |
 |---|---|
 | Phase | 0 — Blueprint (no implementation) |
-| Revision | **2 (2026-12-14)** — owner gate decisions (Q-09 closed, Q-10, B-1…B-11, P4 recovery). Revision 1: [PHASE0_REVISION_1.md](PHASE0_REVISION_1.md) |
-| Status | **One owner approval pending: D-19 (FX policy and precision model) final approval.** All other Phase 1 gates are resolved or are owner actions (§8) |
+| Revision | **3 (2026-12-14)** — D-19 resolved: precision and FX model chosen under owner delegation; IQD in whole dinars. Rev 2: owner gate decisions. Rev 1: [PHASE0_REVISION_1.md](PHASE0_REVISION_1.md) |
+| Status | **All decision gates resolved.** Before Phase 1: owner actions in §8 (repository privacy; confirmation that Phase 0 is approved) |
 | Requirements sources | `docs/spec/ADDENDUM_v1.0.md` · `docs/spec/MASTER_PROMPT.md` (same text as the addendum, §6) · `docs/spec/OWNER_DECISIONS_2026-12-14.md` · `docs/spec/OWNER_DECISIONS_2026-12-14_GATES.md` |
 
 ## 1. Deliverables (Addendum §9) and additions
@@ -34,7 +34,7 @@
 - **Accounting basis:** accrual double-entry with a separate cash-flow report. One write path; posted entries immutable.
 - **Edit (D-06):** the user just edits and saves. A `txn`/`txn_version` layer creates hidden mirror entries, replays lots and writes the audit trail internally.
 - **Money and assets:**
-  - `Money` = `Long` minor units for fiat (IQD 3 decimals = fils, USD 2). One precision model covers every value (`05_…` §5, D-19).
+  - `Money` = `Long` count of the recording unit: **IQD whole dinars**, USD cents. One precision model covers every value: exact intermediates, `HALF_EVEN` once, largest-remainder splits (`05_…` §5, D-19). The golden vectors `vectors/money_fx_v1.json` are the acceptance contract.
   - FX: weighted-average book value per foreign-currency account, with realized FX and display-only unrealized FX. This is a management-accounting policy (`05_…` §6a, D-19).
   - `AssetQuantity` = `BigInteger` atomic units for digital assets (BTC 8, ETH 18), held in a separate catalogue and account group.
   - Asset prices are timestamped, so valuation works both now and historically.
@@ -82,7 +82,7 @@ Each record is in `TECHNICAL_DECISIONS.md`, including the 26 B-11 items individu
 | D-16 | `androidx.biometric` 1.4.0 | **Accepted** (B-11 #13) |
 | D-17 | Argon2id via `argon2kt` 1.6.0 + BouncyCastle fallback | **Accepted** (B-11 #12) |
 | D-18 | Room ↔ SQLCipher route by P3 spike | **Accepted** (B-11 #14) |
-| **D-19** | **FX management-accounting policy + monetary precision model** (`05_…` §5, §6a) | **Conditionally accepted (B-7). Final owner approval pending.** Required before P1, because `:core:money` implements it |
+| **D-19** | **FX management-accounting policy + monetary precision model** (`05_…` §5, §6a) | **Accepted** *(Rev 3)*: owner delegated the model choice; IQD in whole dinars; validated by 81 vectors + 200,000 random cases (E-26) |
 | **D-20** | **P4 passphrase export/import** (`14_…` §8): 6 words, Argon2id 256 MiB benchmarked, staged restore, no Keystore or Block Store | **Accepted** (owner P4 conditions incorporated); Argon2id `t` set by the P4 device benchmark |
 
 Clarifications that B-11 required (now documented):
@@ -147,9 +147,9 @@ Clarifications that B-11 required (now documented):
 
 | # | Item | Owner | Status |
 |---|---|---|---|
-| 1 | Final approval of D-19: precision model (`05_…` §5) and FX policy (`05_…` §6a) | Owner decision | **Pending** |
+| 1 | D-19: precision model and FX policy | Owner delegated the choice; documented and validated (Rev 3) | **Resolved** |
 | 2 | Repository made private (B-2) | Owner action in GitHub Settings (the API change was refused by the proxy, HTTP 403) | **Pending** |
-| 3 | `main` created from the approved Phase 0 commit (B-3); set as default branch and protected | Assistant creates `main` after item 1; owner sets default/protection | Waiting on item 1 |
+| 3 | Owner confirms that Phase 0 (this revision) is approved; `main` is then created from that commit (B-3) and set as default and protected | Owner confirms; assistant creates `main`; owner sets default/protection | **Pending** |
 
 **Not blocking Phase 1:**
 - the release signing key (B-4), needed by the end of P1;

@@ -1,7 +1,7 @@
 # 04 — Accounting Workflows
 
 Basis: **accrual double-entry**, with a **separate cash-flow report** (Addendum §2).
-Book currency in all examples: **IQD**. Amounts are shown in whole IQD for readability; storage is minor units (IQD exponent 3, so 1,000 IQD is stored as `1000000`).
+Book currency in all examples: **IQD**, recorded in **whole dinars** (exponent 0, so 1,000 IQD is stored as `1000`). USD is stored in cents. Rounding and allocation follow `05_…` §5. *(Rev 3)*
 Notation: `Dr` = debit, `Cr` = credit; `[USD 126.00 @1,310 → 165,060]` = transaction amount, rate, book amount.
 
 ## 0. Global invariants (each one is an automated test, see `10_TEST_STRATEGY.md`)

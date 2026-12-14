@@ -43,7 +43,7 @@ Examples of required rejection tests:
 
 ### 2.2 Property-based invariants
 
-Generator: random sequences of 1–500 operations drawn from all Quick Add types, with random currencies (exponents 0/2/3), rates, dates, partial settlements, reversals and investment lots. *(Rev 1)* Also: seamless edits and deletes of earlier transactions (D-06), digital-asset buys, sells, swaps and fee transfers (decimals 8/18). After every sequence:
+Generator: random sequences of 1–500 operations drawn from all Quick Add types, with random currencies (exponents 0/2; *Rev 3*: IQD 0), rates, dates, partial settlements, reversals and investment lots. *(Rev 1)* Also: seamless edits and deletes of earlier transactions (D-06), digital-asset buys, sells, swaps and fee transfers (decimals 8/18). After every sequence:
 
 - INV-01…INV-15 hold, plus INV-ADV.
 - Net worth change from any ADVANCE_RECEIPT = 0.
@@ -64,7 +64,7 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 | G-04 | Debts: borrow, installments with interest, lend, partial collection, write-off. |
 | G-05 | Available Cash example from doc 05 (= 900,000) and Forecast scenarios. |
 | G-06 | Seamless edit: edit and delete of a paid work session (automatic settlement re-linking, overpayment question), plus undo. Expected statements identical to "as if entered correctly the first time" (INV-13). |
-| G-07 | Digital assets (`13_…` §4): buy BTC, sell (gain 20,034), swap to ETH (gain 10,672), own-wallet transfer with network fee (fee gain 106.72), valuation of the W-21…W-24 holdings (BTC −34,482.72, ETH +11,000); then, asserted separately, ETH reward (income 1,965) and USDT receivable settlement (FX gain 5,000). |
+| G-07 | Digital assets (`13_…` §4): buy BTC, sell (gain 20,034), swap to ETH (gain 10,672), own-wallet transfer with network fee (fee gain 107; *Rev 3*), valuation of the W-21…W-24 holdings (BTC −34,483, ETH +11,000); then, asserted separately, ETH reward (income 1,965) and USDT receivable settlement (FX gain 5,000). |
 | G-08 | Edit cascade: edit the first BTC purchase price after the later sale and swap → realized gains of both re-computed automatically; INV-09/10/15 hold. |
 | G-09 | *(Rev 2)* FX weighted-average story (`05_…` §6a, E1–E7): realized FX +18,500 (loss 4,000; gains 12,000 and 10,500); same-currency transfer 393,000 with no FX; unrealized at 1,340 of Cash +21,000 and Bank +9,000 (not posted); USD Cash ends at 0 USD and 0 IQD. |
 
@@ -88,12 +88,13 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 
 ## 3. Precision tests
 
-- Conversion rounding HALF_EVEN table tests (…5 boundaries) for exponents 0, 2, 3.
+- *(Rev 3)* **Golden vectors:** `:core:money` and `:core:ledger` tests load `docs/blueprint/vectors/money_fx_v1.json` (81 vectors: rounding, parsing, rates, conversion, allocation, relief, valuation, display, overflow, FX pool sequences) and must reproduce every one exactly. CI also runs the reference oracle `tools/money_oracle/verify_money_vectors.py` (vectors + 20,000 random cross-checks).
+- Conversion rounding HALF_EVEN table tests (…5 boundaries) for exponents 0 and 2.
 - Largest-remainder split: parts always sum to the whole (property test).
 - Parsing in both digit systems and both decimal separators.
 - Static: a build fails if `Float`/`Double` appear in money modules (test the rule with a fixture).
 - Historical rate freeze: changing today's rate leaves all past `book_amount` values and past reports identical.
-- *(Rev 2)* The precision examples P-1…P-7 of `05_…` §5.1 are table tests with exact expected fils.
+- The precision examples P-1…P-9 of `05_…` §5.3 are table tests with exact expected dinars and cents.
 - *(Rev 2)* FX reconciliation tests **TFX-01…TFX-08** (`05_…` §6a): an independent rational reference, carrying conservation, closed-position identity, trial balance, display isolation, overflow and replay determinism. They are part of the P2 exit criteria.
 
 ## 4. Security tests

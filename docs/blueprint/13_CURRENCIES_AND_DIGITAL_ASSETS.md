@@ -22,7 +22,7 @@ Traditional investments (stocks, funds, gold, sukuk) use the same `asset` table 
 
 | Asset | Atomic unit | Decimals | Why it must not be a `Long` minor amount |
 |---|---|---|---|
-| IQD | fils | 3 (ISO 4217; display default 0) | — (Long is fine) |
+| IQD | dinar | **0** (whole dinars, owner decision; *Rev 3*) | — (Long is fine) |
 | USD | cent | 2 | — |
 | BTC | satoshi | **8** (protocol) | Fits in Long (total supply 2.1 × 10¹⁵ sat), but stored the same way as other assets for uniformity |
 | ETH | wei | **18** (protocol) | A Long holds at most 9.22 ETH in wei (2⁶³−1 = 9.22 × 10¹⁸), so overflow is certain |
@@ -33,7 +33,9 @@ Rules:
 
 - **Input validation:** a quantity with more decimals than the asset's precision is rejected, not rounded. "0.000000001 BTC" is invalid because it is smaller than one satoshi.
 - **Value calculation:** `value = quantity × price × fx` as an **exact** `BigDecimal` product (no `MathContext`, no intermediate rounding), then rounded **once**, `HALF_EVEN`, to the book currency exponent (`05_…` §5, D-19). *(Rev 2)*
-- **Prices** are decimal TEXT with up to 18 significant fraction digits, because low-priced tokens have prices like 0.00001234.
+- **Prices** are canonical decimal TEXT with up to 18 fractional digits (≤ 38 significant), because low-priced tokens have prices like 0.00001234 (`05_…` §5.0).
+- **Display:** quantities are truncated toward zero, never rounded up (`05_…` §5.2 R-7).
+- **Lot relief:** partial lot sales and moves relieve cost with the proportional rule R-8. Emptying a lot relieves all of its remaining cost. When one operation relieves cost for several destinations (moved quantity plus fee), the total relief is split by quantity with R-4.
 - **Aggregation:** SQL never sums `quantity_atomic`; that is done in Kotlin with `BigInteger`. A per-account quantity cache, `asset_balance_cache.quantity_atomic TEXT`, is maintained transactionally and verified by a rebuild test.
 
 ## 3. Prices and valuation (historical and current)
@@ -102,13 +104,13 @@ Dr 1410-ETH-EX  ETH — Exchange               [0.070000000000000000 ETH | USD 2
 Move 0.003 BTC from the exchange to a hardware wallet. The network fee is 0.00002 BTC (fair value USD 2.00 at 1,310 = 2,620).
 
 ```
-Dr 1410-BTC-HW  BTC — Hardware wallet        [0.00300000 BTC → 376,992.000 carrying moved]
-Dr 5925 Network fees                         [2,620.000  fair value of fee]
-    Cr 1410-BTC-EX  BTC — Exchange           [0.00302000 BTC → 379,505.280 carrying]
-    Cr 4331 Realized gains — digital assets  [106.720  fee FV − fee carrying 2,513.280]
+Dr 1410-BTC-HW  BTC — Hardware wallet        [0.00300000 BTC → 376,992 carrying moved]
+Dr 5925 Network fees                         [2,620  fair value of fee]
+    Cr 1410-BTC-EX  BTC — Exchange           [0.00302000 BTC → 379,505 carrying]
+    Cr 4331 Realized gains — digital assets  [107  fee FV − fee carrying 2,513]
 ```
 
-Check: 376,992 + 2,620 = 379,612 = 379,505.28 + 106.72 ✓.
+*(Rev 3)* Relief for 302,000 sat of the 400,000-sat lot (cost 502,656) = 379,505.28 → **379,505** (R-8, vector RL-05). It is split by quantity into 376,992 moved + 2,513 fee (R-4, AL-06). Check: 376,992 + 2,620 = 379,612 = 379,505 + 107 ✓. The exchange lot keeps 98,000 sat at a cost of 123,151.
 
 - The moved quantity produces **no gain or income**, consistent with "transfers between owned accounts create no income or expense".
 - Lots move with their **original acquisition date and cost**.
@@ -137,7 +139,7 @@ Day 4: BTC USD 90,000, ETH USD 3,000, rate 1,300.
 
 | Holding | Quantity | Book (cost) | Market value | Unrealized |
 |---|---|---|---|---|
-| BTC (exchange 0.00098 + hardware 0.003) | 0.00398 | 500,142.72 | 465,660 | **−34,482.72** |
+| BTC (exchange 0.00098 + hardware 0.003) | 0.00398 | 500,143 (123,151 + 376,992) | 465,660 | **−34,483** |
 | ETH | 0.07 | 262,000 | 273,000 | **+11,000** |
 
 Performance report columns stay separate: **Cash returns** (4340 rewards) | **Realized** (4331/5931) | **Unrealized** (computed).

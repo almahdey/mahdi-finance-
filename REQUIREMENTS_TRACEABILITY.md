@@ -7,7 +7,7 @@
 | `docs/spec/ADDENDUM_v1.0.md` (section numbers in the "§" column) | REQ-PLT, UI, I18N, STO, ACC, PRC, SEC, DRV, NAV, POS, INT, GOV, DEL |
 | `docs/spec/MASTER_PROMPT.md` — **same text as the addendum** (`docs/spec/README.md`) | none new; clause audit in §0 |
 | `docs/spec/OWNER_DECISIONS_2026-12-14.md` | REQ-OWN-01…16 (§11) and REQ-UX (§12) |
-| `docs/spec/OWNER_DECISIONS_2026-12-14_GATES.md` *(Rev 2)* | REQ-OWN-17…36 (§11) |
+| `docs/spec/OWNER_DECISIONS_2026-12-14_GATES.md` *(Rev 2, Rev 3)* | REQ-OWN-17…38 (§11) |
 
 **Status legend**
 
@@ -20,7 +20,7 @@
 | PENDING | Awaiting a product-owner action |
 | BLOCKED | Cannot proceed; reason stated |
 
-> As of 2026-12-14 (Phase 0 Revision 2) **no product requirement is IMPLEMENTED or VERIFIED.** No application code exists yet.
+> As of 2026-12-14 (Phase 0 Revision 3) **no product requirement is IMPLEMENTED or VERIFIED.** No application code exists yet.
 
 **Abbreviations** for design references (files in `docs/blueprint/`):
 
@@ -102,8 +102,8 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ ID | Requirement | § | Design reference | Planned implementation | Planned verification | Phase | Status |
 |---|---|---|---|---|---|---|---|
 | REQ-PRC-01 | No Float/Double for money | 3 | POS §5; ARCH P4 | Detekt rule + CI grep | Rule fixture test; CI static gate | P1 | DESIGNED |
-| REQ-PRC-02 | Decimal or integer minor units with currency precision | 3 | POS §5; ERD; *(Rev 1)* DA §2; *(Rev 2)* POS §5 single precision model (D-19) | `Money(Long, Currency)` for fiat; `AssetQuantity(BigInteger atomic)` for digital assets | `:core:money` unit tests; P-1…P-7 table tests; TFX-01, TFX-07; overflow tests at 18 decimals | P1 | DESIGNED |
-| REQ-PRC-03 | Different currency decimal conventions | 3 | COA §3; POS §5; *(Rev 1)* DA §2 | `currency.exponent` 0–4 (IQD 3, USD 2); `asset.decimals` 0–18 (BTC 8, ETH 18) | Property tests with exponents 0/2/3 and decimals 8/18 | P1/P2 | DESIGNED |
+| REQ-PRC-02 | Decimal or integer minor units with currency precision | 3 | POS §5; ERD; *(Rev 1)* DA §2; *(Rev 2)* POS §5 single precision model (D-19) | `Money(Long, Currency)` for fiat; `AssetQuantity(BigInteger atomic)` for digital assets | `:core:money` tests load `vectors/money_fx_v1.json` (81 vectors, *Rev 3*); TFX-01, TFX-07, TFX-09; overflow tests at 18 decimals | P1 | DESIGNED |
+| REQ-PRC-03 | Different currency decimal conventions | 3 | COA §3; POS §5; *(Rev 1)* DA §2 | `currency.exponent` 0–4 (*Rev 3*: IQD 0 = whole dinars, USD 2); `asset.decimals` 0–18 (BTC 8, ETH 18) | Property tests with exponents 0/2/3 and decimals 8/18 | P1/P2 | DESIGNED |
 | REQ-PRC-04 | Store historical exchange rates | 3 | POS §6; ERD `fx_rate`; *(Rev 1)* `asset_price` (timestamped) | Append-only `fx_rate` and `asset_price` | DAO test: no overwrite; lookup ≤ date / ≤ timestamp | P3/P6 | DESIGNED |
 | REQ-PRC-05 | No recalculation of historical values with today's rate | 3 | POS §6; *(Rev 1)* WF W-20 (hidden mirror reversal copies frozen book amounts) | Frozen `book_amount_minor`; reversals copy book amounts | Rate-freeze test (TST §3); edit test: old period unchanged after rate change | P2 | DESIGNED |
 | REQ-PRC-06 | Preserve original currency and applied rate | 3 | ERD `journal_line` | `amount_minor`, `currency_code`, `rate`, `fx_rate_id` | Entry-detail UI test; round-trip DAO test | P2/P3 | DESIGNED |
@@ -187,7 +187,7 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 |---|---|---|---|---|
 | REQ-GOV-01 | Use the approved project phases | 9 | PLAN §1, approved by the owner (Q-10, option B; TD-054) | DONE |
 | REQ-GOV-02 | Phase 0 deliverables before implementation | 9 | `docs/blueprint/00`–`14` (Revision 2) | DONE |
-| REQ-GOV-03 | Owner approves Phase 0 before implementation | 9 | PROJECT_STATUS.md gate | **PENDING** — final approval of D-19 (`00_…` §8) |
+| REQ-GOV-03 | Owner approves Phase 0 before implementation | 9 | PROJECT_STATUS.md gate | **PENDING** — all decision gates resolved; owner confirmation that Phase 0 (this revision) is approved |
 | REQ-GOV-04 | Maintain PROJECT_STATUS, TECHNICAL_DECISIONS, TEST_REPORT, REQUIREMENTS_TRACEABILITY | 9 | Files at repo root, updated for Revision 2 | DONE (current versions) |
 | REQ-GOV-05 | Every requirement mapped to implementation and verification test | 9 | This matrix; `traceabilityReport` task planned (TST §9) | DESIGNED |
 | REQ-GOV-06 | No completion claims without verified implementation and tests | 9 | Status legend + TEST_REPORT rules | In force |
@@ -206,7 +206,7 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ-DEL-08 | Verify APK build and installation | 10 | TST §7: CI emulators API 36/37, 16 KB alignment check, install on the owner's S25 Ultra (Android 17) *(Rev 1)* | P10 | DESIGNED |
 | REQ-DEL-09 | No fabricated completion reports | 10 | GOV-06 rules | all | In force |
 
-## 11. Owner decisions 2026-12-14 (REQ-OWN) *(REQ-OWN-17…36: Rev 2)*
+## 11. Owner decisions 2026-12-14 (REQ-OWN) *(REQ-OWN-17…36: Rev 2; 37–38: Rev 3)*
 
 | REQ ID | Requirement (owner's words, summarised) | Item | Design reference | Planned verification | Phase | Status |
 |---|---|---|---|---|---|---|
@@ -234,8 +234,8 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ-OWN-22 | Argon2id with a documented, benchmarked configuration | P4 | REC §8.4 | TSEC-10 (RFC 9106 vectors); device benchmark recorded in TEST_REPORT (container reference E-23) | P4 | DESIGNED |
 | REQ-OWN-23 | Custom passphrases allowed; a strength estimator is never proof of entropy | P4 | REC §8.3 | TBK-14 | P4 | DESIGNED |
 | REQ-OWN-24 | Existing data never replaced before the archive is validated; a wrong passphrase modifies nothing | P4 | REC §8.5 | TBK-20, TBK-21, TBK-22 | P4 | DESIGNED |
-| REQ-OWN-25 | Weighted-average book cost per foreign-currency account; realized FX gains/losses; unrealized FX display-only | B-7 | POS §6a; WF W-14/W-15; TD-046 | G-09; TFX-02…05, TFX-08 | P2 | **PENDING** — D-19 final approval |
-| REQ-OWN-26 | One precision model for journal amounts, functional values, rates, intermediates and display, with examples and reconciliation tests | B-7 | POS §5, §5.1; TD-047 | P-1…P-7 table tests; TFX-01, TFX-06, TFX-07 | P1/P2 | **PENDING** — D-19 final approval |
+| REQ-OWN-25 | Weighted-average book cost per foreign-currency account; realized FX gains/losses; unrealized FX display-only | B-7 | POS §6a; WF W-14/W-15; TD-046 | G-09; TFX-02…05, TFX-08; vectors PS-01…03 | P2 | DESIGNED (D-19 accepted, Rev 3) |
+| REQ-OWN-26 | One precision model for journal amounts, functional values, rates, intermediates and display, with examples and reconciliation tests | B-7 | POS §5.0–5.4; TD-047 | P-1…P-9 table tests; vectors RD/CV/AL/RL/VA/DS/OV; TFX-01, TFX-06, TFX-07, TFX-09, TFX-10 | P1/P2 | DESIGNED (D-19 accepted, Rev 3) |
 | REQ-OWN-27 | FX treatment documented as a management-accounting policy; no IAS 21 compliance claim without a standards review | B-7 | POS §6a status note; PLAN R-18 | Doc review; Help-text review at P10 | P0/P10 | DESIGNED |
 | REQ-OWN-28 | Balanced entries guaranteed at transaction completion; triggers allow legitimate intermediate writes and never permit unbalanced posted entries | B-11 #5 | ERD §4.2 | TDB-01…12 (E-22 pre-verification: 16/16) | P3 | DESIGNED |
 | REQ-OWN-29 | UX budgets separated into UI latency, DB/crypto initialization and end-to-end task completion; reproducible benchmarks on the S25 Ultra release build | B-10 | UX §6.1–6.4; TD-049 | §6.4 protocol runs (median of 10) recorded in TEST_REPORT | P1/P3/P4/P10 | DESIGNED |
@@ -246,6 +246,8 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | REQ-OWN-34 | `main` from the approved Phase 0 commit; one branch and one PR per phase; owner merges at each gate | B-3 | TD-052 | Git history / PR list | P0–P10 | DESIGNED |
 | REQ-OWN-35 | Owner-controlled release signing key, stored offline, configured as a CI secret | B-4 | TD-053 | CI signing step; `apksigner verify` of the release APK | P1/P10 | DESIGNED |
 | REQ-OWN-36 | GitHub Actions CI | B-1 | TD-027; TST §8 | CI runs recorded in TEST_REPORT | P1 | DESIGNED |
+| REQ-OWN-37 | IQD recorded in whole dinars; USD in cents; no fractional IQD unit anywhere | Msg 4 | POS §5.0; COA §3; TD-056 | Vectors PA-01…05, PA-19 (dinar fractions rejected), CV-01…11; schema check `currency.exponent` IQD = 0 | P1 | DESIGNED |
+| REQ-OWN-38 | Precision and FX model chosen by engineering, documented with brief justification, and validated with numerical test cases | Msg 4 | POS §5.4 (rationale), §6a; TD-046, TD-047, TD-057 | Reference oracle: 81 vectors + 200,000 random cases + mutation check (TEST_REPORT E-26) | P0 | DONE (Kotlin conformance to the same vectors: REQ-PRC-02, P1/P2) |
 
 ## 12. UX requirements (REQ-UX, from `12_UX_INTERACTION_DESIGN.md` §9)
 
@@ -276,8 +278,8 @@ The audit took every normative sentence and bullet in `docs/spec/MASTER_PROMPT.m
 | Intelligence | 6 | 6 | 0 | 0 | 0 | 0 | 0 |
 | Governance | 6 | 1 | 3 | 1 | 1 | — | — |
 | Delivery | 9 | 8 | 0 | 0 | 1 | 0 | 0 |
-| Owner decisions (REQ-OWN) | 36 | 26 | 4 | 3 | 3 | 0 | 0 |
+| Owner decisions (REQ-OWN) | 38 | 29 | 5 | 1 | 3 | 0 | 0 |
 | UX (REQ-UX) | 10 | 10 | 0 | 0 | 0 | 0 | 0 |
-| **Total** | **141** | **125** | **7** | **4** | **5** | **0** | **0** |
+| **Total** | **143** | **128** | **8** | **2** | **5** | **0** | **0** |
 
-Check: 125 + 7 + 4 + 5 = 141. The standing rules (REQ-GOV-06, REQ-DEL-09, REQ-OWN-16, REQ-OWN-20, REQ-OWN-31) are "in force" and are not counted as DESIGNED. Pending: REQ-GOV-03, REQ-OWN-25, REQ-OWN-26, REQ-OWN-33.
+Check: 128 + 8 + 2 + 5 = 143. The standing rules (REQ-GOV-06, REQ-DEL-09, REQ-OWN-16, REQ-OWN-20, REQ-OWN-31) are "in force" and are not counted as DESIGNED. Pending: REQ-GOV-03, REQ-OWN-33.

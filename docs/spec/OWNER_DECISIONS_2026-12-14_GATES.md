@@ -9,6 +9,7 @@ Code references used in these messages:
 | Code | Meaning |
 |---|---|
 | B-1 … B-13 | Review items from the Phase 0 final review |
+| Message 4 | Resolves D-19: model chosen by engineering under delegation; IQD recorded in whole dinars (TD-047, TD-056) |
 | Item 1 … 26 | The 26 individual decisions listed under B-11, recorded one by one in `TECHNICAL_DECISIONS.md` (B-11 table) |
 
 ## Message 1 — Close specification search
@@ -176,3 +177,15 @@ Code references used in these messages:
 > - Whether Phase 1 is ready to begin.
 >
 > Keep the report concise.
+
+## Message 4 — Precision and FX model (delegation; IQD in whole dinars)
+
+> You have full technical responsibility for selecting the best financial precision and FX accounting model for MAHDI FINANCE.
+>
+> Use the actual supported currency units: IQD is recorded in whole dinars (no fils), while USD supports cents. Do not impose a fractional IQD unit.
+>
+> Choose and implement the most accurate, reliable, and maintainable approach for monetary storage, FX rates, intermediate calculations, rounding, and crypto quantities.
+>
+> Document your decisions, justify them briefly, and validate them with numerical test cases.
+>
+> Do not ask me to choose implementation details unless a genuine product-level decision is required.
