@@ -6,6 +6,7 @@ import com.mahdi.finance.data.db.MahdiDatabase
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.File
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
@@ -72,10 +73,23 @@ class SessionManager @Inject constructor(@ApplicationContext private val context
         if (undoTmpFile.exists() && !preRestoreFile.exists()) undoTmpFile.renameTo(preRestoreFile)
     }
 
+    /**
+     * Opens the database and publishes the unlocked state. With [seedBook], an unseeded database
+     * is seeded first, before any screen sees it: a first unlock never shows an empty book, and a
+     * setup that a process death cut short (PIN saved, book not yet seeded) is completed.
+     */
     @Synchronized
-    fun open(dek: ByteArray) {
+    fun open(dek: ByteArray, seedBook: String? = null) {
         recoverInterruptedSwap()
         val opened = MahdiDatabase.open(context, dek.copyOf())
+        if (seedBook != null) {
+            try {
+                runBlocking { LedgerService(opened).seed(seedBook) }
+            } catch (t: Throwable) {
+                opened.close()
+                throw t
+            }
+        }
         bookCode = runCatching {
             opened.openHelper.writableDatabase.query("SELECT value FROM meta WHERE key = 'book_currency'")
                 .use { if (it.moveToFirst()) it.getString(0) else null }

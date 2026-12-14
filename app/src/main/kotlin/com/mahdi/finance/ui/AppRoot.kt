@@ -85,7 +85,7 @@ fun AppRoot(session: SessionManager, prefs: Prefs, activity: FragmentActivity) {
     Surface(Modifier.fillMaxSize(), color = Mf.bg) {
         when (state) {
             LockState.NEEDS_SETUP -> SetupScreen(session, prefs, activity)
-            LockState.LOCKED -> LockScreen(session, activity)
+            LockState.LOCKED -> LockScreen(session, prefs, activity)
             LockState.UNLOCKED -> key(generation) {
                 // Every unlock gets a fresh ViewModel store; it is cleared when the app locks.
                 val owner = remember {
@@ -250,8 +250,7 @@ fun SetupScreen(session: SessionManager, prefs: Prefs, activity: FragmentActivit
                                             val dek = session.vault.setUp(bytes)
                                             bytes.fill(0)
                                             prefs.book = book
-                                            session.open(dek)
-                                            session.ledger().seed(book)
+                                            session.open(dek, seedBook = book)
                                         }
                                     } catch (t: Throwable) {
                                         error = failed + " (" + t.javaClass.simpleName + ")"
@@ -274,7 +273,7 @@ fun SetupScreen(session: SessionManager, prefs: Prefs, activity: FragmentActivit
 }
 
 @Composable
-fun LockScreen(session: SessionManager, activity: FragmentActivity) {
+fun LockScreen(session: SessionManager, prefs: Prefs, activity: FragmentActivity) {
     var pin by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -300,7 +299,7 @@ fun LockScreen(session: SessionManager, activity: FragmentActivity) {
             scope.launch {
                 busy = true
                 try {
-                    withContext(Dispatchers.IO) { session.open(session.vault.finishBioUnlock(authed)) }
+                    withContext(Dispatchers.IO) { session.open(session.vault.finishBioUnlock(authed), seedBook = prefs.book) }
                 } catch (t: Throwable) {
                     message = t.javaClass.simpleName
                 } finally {
@@ -348,7 +347,7 @@ fun LockScreen(session: SessionManager, activity: FragmentActivity) {
                             }
                             if (dek != null) {
                                 session.throttle.success()
-                                session.open(dek)
+                                session.open(dek, seedBook = prefs.book)
                                 true
                             } else {
                                 session.throttle.failed()

@@ -213,6 +213,8 @@ jobs:
     # TBK-18: the archive exported on the API 36 emulator is restored on a separate, fresh
     # API 37 emulator that shares nothing with it but the file and the passphrase.
     needs: device-tests
+    # Runs whenever the export step produced an archive, even if another device test failed.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

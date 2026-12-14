@@ -28,6 +28,7 @@ import java.security.SecureRandom
  * the step, which leaves the files exactly as a crash would; a new [SessionManager] over the same
  * files then plays the restarted app. After every crash the book is either the complete old one
  * or the complete restored one, never a mix and never missing, and the undo snapshot survives.
+ * A setup cut short before the book was seeded is completed at the next unlock.
  */
 @RunWith(AndroidJUnit4::class)
 class RestoreFaultDeviceTest {
@@ -115,6 +116,20 @@ class RestoreFaultDeviceTest {
         val staged = backup.stage(Uri.fromFile(archive), pass)
         crashAt(point) { backup.commit(staged) {} }
         return a to b
+    }
+
+    @Test
+    fun setupCutShortIsCompletedOnUnlock() = runBlocking<Unit> {
+        // A process death after the PIN was saved and the database created, before the seed.
+        MahdiDatabase.open(ctx, key.copyOf()).close()
+        session.open(key.copyOf(), seedBook = "IQD")
+        assertEquals("IQD", session.bookCode)
+        assertTrue(session.requireDb().accounts().allNow().any { it.subtype == "CASH" })
+        val seeded = DbState.of(session)
+        session.lock()
+        session.open(key.copyOf(), seedBook = "USD") // a seeded book is never seeded again
+        assertEquals("IQD", session.bookCode)
+        assertEquals(seeded.toString(), DbState.of(session).toString())
     }
 
     @Test
