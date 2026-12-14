@@ -198,7 +198,7 @@ def main():
     words = [w for _, w in sorted(set(words))]
     if len(words) != 6:
         fail(f"expected 6 generated words, found {len(words)}")
-    field = wait("Type the passphrase again to confirm", 30)
+    field = scroll_until("Type the passphrase again to confirm")  # below the words on a small screen
     tap(field)
     time.sleep(0.5)
     adb("shell", "input", "text", "%s".join(words))

@@ -7,6 +7,8 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -68,13 +70,25 @@ class FormFlowTest {
         try {
             block()
         } catch (e: Throwable) {
-            throw AssertionError("$what failed.\n" + dump(), e)
+            // The cause first: CI prints only the head of a failure message.
+            throw AssertionError("$what failed: ${e::class.simpleName}: ${e.message?.lineSequence()?.take(6)?.joinToString(" | ")}\n" + dump(), e)
         }
     }
 
     private fun waitTag(tag: String, timeoutMs: Long = 15_000) = rule.waitUntilAtLeastOneExists(hasTestTag(tag), timeoutMs)
 
+    /** Lazy lists compose only what is on screen: scroll each one until [tag] is composed. */
+    private fun reveal(tag: String) {
+        if (rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()) return
+        val lists = rule.onAllNodes(hasScrollToNodeAction())
+        for (i in lists.fetchSemanticsNodes().indices) {
+            if (runCatching { lists[i].performScrollToNode(hasTestTag(tag)) }.isSuccess) return
+        }
+    }
+
     private fun tap(tag: String) {
+        rule.waitForIdle()
+        reveal(tag)
         waitTag(tag)
         rule.waitForIdle()
         val n = rule.onNodeWithTag(tag)

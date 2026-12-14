@@ -87,6 +87,7 @@ object DemoBook {
             }
             if (dom == 1) s.create(ExpenseForm(rent, bank, 450_000, null, d(day), "إيجار الشقة"))
             if (dom == 3) s.create(TransferForm(bank, cash, 900_000, 0, null, d(day), null))
+            if (dom == 4) s.create(TransferForm(bank, wallet, 75_000, 0, null, d(day), "شحن المحفظة"))
             if (dom == 5) s.create(ExpenseForm(utilities, cash, 85_000L + 5_000L * rnd.nextInt(0, 7), null, d(day), "كهرباء ومولدة"))
             if (dom == 15) s.create(ExpenseForm(family, cash, 150_000, null, d(day), null))
             val groceryChance = if (thisMonth) 0.42 else 0.24

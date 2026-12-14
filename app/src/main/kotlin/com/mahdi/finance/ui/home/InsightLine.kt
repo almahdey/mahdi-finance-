@@ -69,17 +69,18 @@ fun insightView(i: Insight, ui: LedgerUi, d: Dashboard, hide: Boolean, nav: NavH
         ) { nav.navigate("currencies") }
         is Insight.DueSoon -> {
             val u = i.item
-            val whenText = plain(Dates.relative(u.date, d.today))
+            val whenText = plain(Dates.relativeInline(u.date, d.today))
+            val amount = m(u.amountMinor ?: 0L, u.currency)
             val cp = d.obligations.firstOrNull { it.kind == u.kind && it.refId == u.refId }?.counterpartyId
             val tint = if (i.daysLeft <= 3) Mf.warning else Mf.textSecondary
             when (u.kind) {
-                Upcoming.Kind.DEBT_TO_REPAY -> InsightView(rich(stringResource(R.string.ins_repay), plain(u.title), whenText), Ic.Handshake, tint, pay) {
+                Upcoming.Kind.DEBT_TO_REPAY -> InsightView(rich(stringResource(R.string.ins_repay), plain(u.title), amount, whenText), Ic.Handshake, tint, pay) {
                     nav.navigate(Routes.form(TxnType.DEBT, extra = "REPAY" + (cp?.let { ":$it" } ?: "")))
                 }
-                Upcoming.Kind.DEBT_TO_COLLECT -> InsightView(rich(stringResource(R.string.ins_collect), plain(u.title), whenText), Ic.Handshake, tint, collect) {
+                Upcoming.Kind.DEBT_TO_COLLECT -> InsightView(rich(stringResource(R.string.ins_collect), plain(u.title), amount, whenText), Ic.Handshake, tint, collect) {
                     nav.navigate(Routes.form(TxnType.DEBT, extra = "COLLECT" + (cp?.let { ":$it" } ?: "")))
                 }
-                Upcoming.Kind.ADVANCE_TO_REPAY -> InsightView(rich(stringResource(R.string.ins_advance), plain(u.title), whenText), Ic.Hourglass, tint, pay) {
+                Upcoming.Kind.ADVANCE_TO_REPAY -> InsightView(rich(stringResource(R.string.ins_advance), plain(u.title), amount, whenText), Ic.Hourglass, tint, pay) {
                     nav.navigate(Routes.form(TxnType.ADVANCE_REPAY, extra = cp?.toString()))
                 }
                 Upcoming.Kind.GOAL_DATE -> InsightView(rich(stringResource(R.string.ins_goal_date), plain(u.title), whenText), Ic.Target, Mf.textSecondary, view) {

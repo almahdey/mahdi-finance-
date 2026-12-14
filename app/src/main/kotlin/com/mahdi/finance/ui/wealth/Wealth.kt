@@ -23,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
@@ -144,9 +145,10 @@ fun WealthScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickRequest
                                     Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                                         Box(Modifier.size(8.dp).clip(CircleShape).background(k.color))
                                         Spacer(Modifier.width(8.dp))
-                                        Text(stringResource(k.label), style = MfType.caption, color = Mf.textSecondary)
+                                        Text(stringResource(k.label), style = MfType.caption, color = Mf.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
                                         Spacer(Modifier.width(6.dp))
-                                        Text(com.mahdi.finance.ui.design.percentText(byKind.getValue(k).toDouble() * 100.0 / total), style = MfType.caption, color = Mf.textTertiary)
+                                        Text(com.mahdi.finance.ui.design.percentText(byKind.getValue(k).toDouble() * 100.0 / total), style = MfType.caption, color = Mf.textTertiary, maxLines = 1, softWrap = false)
+                                        Spacer(Modifier.width(8.dp))
                                     }
                                 }
                                 if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -193,9 +195,9 @@ fun WealthScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickRequest
                         val sub = buildList {
                             if (h.kind == Kind.PROPERTY) add(fixedKind?.let { stringResource(kindLabel(it)) } ?: stringResource(R.string.set_kind))
                             if (price != null && asset != null) {
-                                add(stringResource(R.string.last_price, Fmt.digits(price.price) + " " + price.quoteCurrency, Dates.dayMonth(java.time.Instant.ofEpochMilli(price.observedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())))
+                                add(stringResource(R.string.last_price_on, Fmt.digits(price.price) + " " + price.quoteCurrency, Dates.dayMonth(java.time.Instant.ofEpochMilli(price.observedAt).atZone(java.time.ZoneId.systemDefault()).toLocalDate())))
                             } else {
-                                Dates.parse(h.asOf)?.let { add(stringResource(R.string.as_of, Dates.dayMonth(it))) }
+                                Dates.parse(h.asOf)?.let { add(stringResource(if (h.kind == Kind.PROPERTY) R.string.valued_on else R.string.as_of, Dates.dayMonth(it))) }
                             }
                         }.joinToString(if (isAr()) "، " else ", ")
                         ListRow(

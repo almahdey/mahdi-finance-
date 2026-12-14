@@ -35,6 +35,10 @@ object Dates {
     fun full(d: LocalDate): String = weekday(d) + " " + dayMonth(d)
 
     /** Today, tomorrow, yesterday, or "in N days" / "N days ago" (Arabic number agreement). */
+    /** [relative] for the middle of a sentence ("in 10 days", "today"). */
+    fun relativeInline(d: LocalDate, today: LocalDate): String =
+        relative(d, today).let { if (ar) it else it.replaceFirstChar { c -> c.lowercaseChar() } }
+
     fun relative(d: LocalDate, today: LocalDate): String {
         val n = ChronoUnit.DAYS.between(today, d).toInt()
         if (!ar) return when {

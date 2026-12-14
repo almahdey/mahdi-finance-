@@ -118,7 +118,7 @@ fun HomeScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickRequest) 
             }
             item {
                 Box(Modifier.fillMaxWidth().padding(top = 24.dp), contentAlignment = Alignment.Center) {
-                    TextAction(stringResource(R.string.customize_home), { nav.navigate("settings") }, color = Mf.textTertiary)
+                    TextAction(stringResource(R.string.customize_home), { nav.navigate("settings") }, Modifier.testTag("customize_home"), color = Mf.textTertiary)
                 }
             }
         }
@@ -181,28 +181,31 @@ private fun AvailableHero(ui: LedgerUi, d: Dashboard?, hide: Boolean, onOpen: ()
 
 @Composable
 private fun QuickActions(quick: (QuickRequest) -> Unit) {
-    ChipRow(Modifier.padding(top = 6.dp, bottom = 4.dp)) {
-        ActionChip("−", Mf.negative, stringResource(R.string.act_expense), "qa_expense") { quick(QuickRequest(TxnType.EXPENSE)) }
-        ActionChip("+", Mf.positive, stringResource(R.string.act_income), "qa_income") { quick(QuickRequest(TxnType.INCOME)) }
-        ActionChip(null, Mf.textSecondary, stringResource(R.string.act_transfer), "qa_transfer") { quick(QuickRequest(TxnType.TRANSFER)) }
-        ActionChip(null, Mf.textSecondary, stringResource(R.string.act_work), "qa_work") { quick(QuickRequest(TxnType.WORK)) }
+    // Four equal keys: every everyday kind of entry is one tap from Home, none scrolled away.
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ActionKey("−", Mf.negative, stringResource(R.string.act_expense), "qa_expense", Modifier.weight(1f)) { quick(QuickRequest(TxnType.EXPENSE)) }
+        ActionKey("+", Mf.positive, stringResource(R.string.act_income), "qa_income", Modifier.weight(1f)) { quick(QuickRequest(TxnType.INCOME)) }
+        ActionKey(null, Mf.textSecondary, stringResource(R.string.act_transfer), "qa_transfer", Modifier.weight(1f)) { quick(QuickRequest(TxnType.TRANSFER)) }
+        ActionKey(null, Mf.textSecondary, stringResource(R.string.act_work), "qa_work", Modifier.weight(1f)) { quick(QuickRequest(TxnType.WORK)) }
     }
 }
 
 @Composable
-private fun ActionChip(sign: String?, signColor: Color, label: String, tag: String, onClick: () -> Unit) {
-    Row(
-        Modifier.heightIn(min = 48.dp).well(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 18.dp).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
+private fun ActionKey(sign: String?, signColor: Color, label: String, tag: String, modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.heightIn(min = 68.dp).well(RoundedCornerShape(18.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 10.dp, horizontal = 4.dp).testTag(tag),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
     ) {
-        if (sign != null) {
-            Text(sign, style = MfType.figure, color = signColor)
-            Spacer(Modifier.width(8.dp))
-        } else {
-            Icon(if (tag == "qa_work") Ic.Timer else Ic.Transfer, null, tint = signColor, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(8.dp))
+        Box(Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+            if (sign != null) {
+                Text(sign, style = MfType.figure, color = signColor)
+            } else {
+                Icon(if (tag == "qa_work") Ic.Timer else Ic.Transfer, null, tint = signColor, modifier = Modifier.size(20.dp))
+            }
         }
-        Text(label, style = MfType.bodyStrong, color = Mf.textPrimary)
+        Spacer(Modifier.height(6.dp))
+        Text(label, style = MfType.caption, color = Mf.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -419,7 +422,12 @@ fun UpcomingRow(u: Upcoming, ui: LedgerUi, d: Dashboard, hide: Boolean, nav: Nav
                 val code = u.currency
                 if (amt != null && code != null) {
                     Text(sep, style = MfType.caption, color = Mf.textTertiary)
-                    MoneyText(if (u.inflow) amt else -amt, ui.unit(code), MfType.caption, masked = hide, signed = true, color = if (u.inflow) Mf.positive else Mf.textSecondary)
+                    if (u.kind == Upcoming.Kind.PLANNED_WORK) {
+                        // Work earns a wage owed to you; it is not cash arriving that day.
+                        Text(rich(stringResource(R.string.up_earns), moneyString(amt, ui.unit(code), MfType.caption, hide, color = Mf.textSecondary)), style = MfType.caption, color = Mf.textTertiary, maxLines = 1)
+                    } else {
+                        MoneyText(if (u.inflow) amt else -amt, ui.unit(code), MfType.caption, masked = hide, signed = true, color = if (u.inflow) Mf.positive else Mf.textSecondary)
+                    }
                 }
             }
         }

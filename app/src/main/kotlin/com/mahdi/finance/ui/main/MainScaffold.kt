@@ -28,6 +28,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.windowInsetsTopHeight
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
+import com.mahdi.finance.ui.design.LocalSheetsOpen
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -121,7 +127,9 @@ fun MainScaffold(session: SessionManager, prefs: Prefs, activity: FragmentActivi
     val current = backStack?.destination?.route
     val primary = current == null || current in Routes.PRIMARY
     val openQuick: (QuickRequest) -> Unit = { quick = it }
+    val sheets = remember { mutableIntStateOf(0) }
 
+    CompositionLocalProvider(LocalSheetsOpen provides sheets) {
     Box(Modifier.fillMaxSize().background(Mf.bg).semantics { testTagsAsResourceId = true }) {
         NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.fillMaxSize().then(if (primary) Modifier else Modifier.navigationBarsPadding())) {
             composable(Routes.HOME) { HomeScreen(vm, nav, openQuick) }
@@ -169,13 +177,23 @@ fun MainScaffold(session: SessionManager, prefs: Prefs, activity: FragmentActivi
 
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
             UndoHost(vm.undo, Modifier.padding(bottom = 10.dp))
-            if (primary) CommandBar(current ?: Routes.HOME, onTab = { nav.goTab(it) }, onAdd = { quick = QuickRequest() })
+            if (primary && sheets.intValue == 0) CommandBar(current ?: Routes.HOME, onTab = { nav.goTab(it) }, onAdd = { quick = QuickRequest() })
         }
 
         quick?.let { req ->
             BackHandler { quick = null }
             QuickAddOverlay(vm, nav, req, onClose = { quick = null })
         }
+
+        // Scrolled content never meets the status icons head-on.
+        Box(
+            Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .windowInsetsTopHeight(WindowInsets.statusBars)
+                .background(Brush.verticalGradient(listOf(Mf.bg, Mf.bg.copy(alpha = 0.6f)))),
+        )
+    }
     }
 }
 

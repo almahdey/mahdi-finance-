@@ -19,7 +19,7 @@
     <string name="app_lock_off">متوقف: يفتح التطبيق مباشرة على هذا الجهاز</string>
     <string name="app_lock_off_title">إيقاف قفل التطبيق</string>
     <string name="app_lock_on">مفعّل: يُطلب الرمز عند فتح التطبيق</string>
-    <string name="as_of">حتى %1$s</string>
+    <string name="as_of">آخر حركة %1$s</string>
     <string name="at_cost">بسعر الشراء</string>
     <string name="at_recorded">بالقيمة التي سجّلتها</string>
     <string name="attention">يستحق انتباهك</string>
@@ -64,17 +64,17 @@
     <string name="home_welcome">ابدأ بتسجيل أول مصروف أو دخل. كل ما هنا يُبنى مما تسجّله.</string>
     <string name="in_book">%1$s بعملتك الأساسية</string>
     <string name="income_word">الدخل</string>
-    <string name="ins_advance">رد المبلغ المستلم مقدماً من %1$s %2$s</string>
+    <string name="ins_advance">ردّ %2$s من المبلغ المقدَّم من %1$s %3$s</string>
     <string name="ins_budget_over">تجاوزت ميزانية %1$s بـ %2$s</string>
     <string name="ins_budget_risk">بهذا المعدل ستتجاوز ميزانية %1$s هذا الشهر</string>
     <string name="ins_cash_below">رصيدك المتاح أقل من الصفر بـ %1$s</string>
-    <string name="ins_collect">استرداد دين من %1$s %2$s</string>
+    <string name="ins_collect">%1$s مدين لك بمبلغ %2$s، يستحق %3$s</string>
     <string name="ins_goal">وصلت إلى %1$s من هدف «%2$s»</string>
     <string name="ins_goal_date">موعد هدف «%1$s» %2$s</string>
     <string name="ins_income_down">دخلك في %1$s أقل بـ %2$s من الشهر الذي قبله</string>
     <string name="ins_income_up">دخلك في %1$s أعلى بـ %2$s من الشهر الذي قبله</string>
     <string name="ins_rates">لا يوجد سعر صرف لـ %1$s، فالمجاميع تقريبية</string>
-    <string name="ins_repay">تسديد دين %1$s %2$s</string>
+    <string name="ins_repay">سدّد %2$s إلى %1$s %3$s</string>
     <string name="ins_spend_down">إنفاقك أقل بـ %1$s عن نفس الفترة من الشهر الماضي</string>
     <string name="ins_spend_up">إنفاقك أعلى بـ %1$s عن نفس الفترة من الشهر الماضي، أغلبه على %2$s</string>
     <string name="ins_spend_up_plain">إنفاقك أعلى بـ %1$s عن نفس الفترة من الشهر الماضي</string>
@@ -114,8 +114,8 @@
     <string name="open_failed">تعذّر فتح بياناتك (%1$s).</string>
     <string name="open_history">عرض سجلّه</string>
     <string name="opening_title">رصيد البداية</string>
-    <string name="outlook_split">%1$s متوقع دخوله، %2$s مستحق دفعه</string>
-    <string name="outlook_title">الأيام الثلاثون القادمة</string>
+    <string name="outlook_split">%1$s نقداً متوقع دخوله، %2$s مستحق دفعه</string>
+    <string name="outlook_title">مسار رصيدك</string>
     <string name="outlook_unconverted">بعض المبالغ بلا سعر صرف ولم تُحسب.</string>
     <string name="over_by">تجاوزت بـ %1$s</string>
     <string name="owes_you_x">لك عند %1$s</string>
@@ -187,7 +187,6 @@
     <string name="so_far">%1$s حتى الآن</string>
     <string name="spend_more">إنفاقك يزيد على دخلك بـ %1$s</string>
     <string name="spending_word">الإنفاق</string>
-    <string name="spent_of_limits">أُنفقت من أصل سقوف %1$s</string>
     <string name="spent_so_far">أُنفقت حتى الآن هذا الشهر</string>
     <string name="tab_activity">النشاط</string>
     <string name="tab_plan">التخطيط</string>
@@ -223,4 +222,8 @@
     <string name="worth_empty">يظهر مسار ثروتك بعد أول شهر من التسجيل.</string>
     <string name="you_owe_advance">مبلغ مقدم من %1$s للرد</string>
     <string name="you_owe_x">عليك لـ %1$s</string>
+    <string name="limits_used">في الفئات التي لها سقف: %1$s من %2$s</string>
+    <string name="up_earns">تكسب %1$s</string>
+    <string name="valued_on">قيمتها المسجّلة %1$s</string>
+    <string name="last_price_on">آخر سعر %1$s في %2$s</string>
 </resources>

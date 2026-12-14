@@ -193,7 +193,9 @@ fun Trajectory(
             label(tm, s, style, x, ly, if (isNow) Mf.gold else Mf.textTertiary, if (i == 0) 0f else if (i >= n) 1f else 0.5f)
         }
         if (projection != null && projectionLabel != null) {
-            label(tm, projectionLabel, style, w - 10.dp.toPx(), max(0f, yOf(projection) - 22.dp.toPx()), Mf.textSecondary, 1f)
+            // Above the cone, so it never sits on the dashed line.
+            val above = min(now.y, yOf(coneHigh ?: projection))
+            label(tm, projectionLabel, style, w - 10.dp.toPx(), max(0f, above - 24.dp.toPx()), Mf.textSecondary, 1f)
         }
     }
 }
@@ -225,6 +227,24 @@ fun CashPath(start: Long, steps: List<PathStep>, days: Int, modifier: Modifier =
         // Zero line if the path dips toward it.
         if (lo < 0) drawLine(Mf.negative.copy(alpha = 0.35f), Offset(x0, y(0)), Offset(x1, y(0)), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.dp.toPx(), 3.dp.toPx())))
         drawLine(Mf.hairline, Offset(x0, bottom + 6.dp.toPx()), Offset(x1, bottom + 6.dp.toPx()), 1.dp.toPx())
+        // A faint wash under the path: the height of the money itself, down to zero.
+        val wash = Path().apply {
+            var c = start
+            var px = x0
+            moveTo(x0, y(start))
+            sorted.forEach { st ->
+                val sx = x(st.day).coerceAtLeast(px)
+                lineTo(sx, y(c))
+                c += st.delta
+                lineTo(sx, y(c))
+                px = sx
+            }
+            lineTo(x1, y(c))
+            lineTo(x1, y(max(0L, lo.toLong())))
+            lineTo(x0, y(max(0L, lo.toLong())))
+            close()
+        }
+        drawPath(wash, Brush.verticalGradient(listOf(Mf.gold.copy(alpha = 0.09f), Color.Transparent), startY = top, endY = bottom))
         var cur = start
         var cx = x0
         val stroke = 2.dp.toPx()

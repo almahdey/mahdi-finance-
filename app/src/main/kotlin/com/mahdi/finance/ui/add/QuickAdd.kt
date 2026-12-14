@@ -251,6 +251,8 @@ fun QuickAddOverlay(vm: MainViewModel, nav: NavHostController, req: QuickRequest
                                     type == t, "qa_mode_${t.name.lowercase()}",
                                 ) {
                                     if (type != t) {
+                                        // Hours and money are different quantities: a typed amount never carries over.
+                                        if ((type == TxnType.WORK) != (t == TxnType.WORK)) entry.clear()
                                         type = t
                                         if (req.categoryId == null || t != req.type) category = null
                                         account = null

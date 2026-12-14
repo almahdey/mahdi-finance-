@@ -49,11 +49,11 @@ class AmountEntry(initial: String = "") {
         val frac = if (text.contains('.')) text.substringAfter('.') else null
         when (key) {
             '.' -> if (unit.exponent > 0 && frac == null) text = (if (int.isEmpty()) "0" else int) + "."
-            'k' -> if (frac == null && int.isNotEmpty() && int != "0" && int.length <= 9) text = int + "000"
+            'k' -> if (frac == null && int.isNotEmpty() && int != "0" && int.length <= 9 && unit.code != "HRS") text = int + "000"
             else -> {
                 if (frac != null) {
                     if (frac.length < unit.exponent) text += key
-                } else if (int.length < 12) {
+                } else if (int.length < (if (unit.code == "HRS") 3 else 12)) {
                     text = if (int == "0") key.toString() else int + key
                 }
             }

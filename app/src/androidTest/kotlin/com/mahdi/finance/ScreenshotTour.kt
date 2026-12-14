@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -111,12 +112,14 @@ class ScreenshotTour {
             waitTag("available", 120_000)
             runBlocking { DemoBook.seed(session.ledger(), session.requireDb()) }
             rule.waitForIdle()
+            // The dashboard is computed off the main thread after seeding: wait for its chart.
+            waitTag("trajectory", 60_000)
             Thread.sleep(1500)
 
             shot("home")
             scrollTo("home", "flow_chart")
             shot("home-flow")
-            scrollTo("home", "upcoming_row")
+            scrollTo("home", "customize_home")
             shot("home-upcoming")
 
             tap("nav_add")
@@ -153,6 +156,8 @@ class ScreenshotTour {
             shot("wealth-holdings")
 
             tap("nav_home")
+            waitTag("home")
+            rule.onNodeWithTag("home").performScrollToIndex(0)
             tap("open_more")
             waitTag("more")
             shot("more")

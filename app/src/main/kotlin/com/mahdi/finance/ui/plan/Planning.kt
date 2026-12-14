@@ -170,6 +170,8 @@ private fun MonthBlock(ui: LedgerUi, d: Dashboard, hide: Boolean) {
     val month = YearMonth.from(today)
     val spent = Flows.total(d.days, month.atDay(1), today).expenseMinor
     val limits = d.budgets.fold(0L) { a, b -> Money.add(a, b.limitMinor) }
+    // Only spending in categories that have a limit is measured against the limits.
+    val limitedSpent = d.budgets.fold(0L) { a, b -> Money.add(a, b.spentMinor) }
     val projected = Flows.projectedMonthSpend(spent, today)
     val dayShare = today.dayOfMonth.toFloat() / month.lengthOfMonth()
     val st = MfType.body
@@ -177,23 +179,22 @@ private fun MonthBlock(ui: LedgerUi, d: Dashboard, hide: Boolean) {
         Text(Dates.monthYear(month, withYear = false), style = MfType.caption, color = Mf.textTertiary)
         Spacer(Modifier.height(4.dp))
         MoneyText(spent, ui.book, MfType.figureLarge, masked = hide)
-        Text(
-            if (limits > 0) rich(stringResource(R.string.spent_of_limits), moneyString(limits, ui.book, st, hide, color = Mf.textPrimary))
-            else plain(stringResource(R.string.spent_so_far)),
-            style = st, color = Mf.textSecondary,
-        )
-        if (limits > 0) {
-            Spacer(Modifier.height(10.dp))
-            Progress(spent.toFloat() / limits, color = Mf.gold, thickness = 8.dp, marker = dayShare)
-            Text(stringResource(R.string.marker_today), style = MfType.micro, color = Mf.textTertiary)
-        }
+        Text(stringResource(R.string.spent_so_far), style = st, color = Mf.textSecondary)
         if (projected != null && projected > spent) {
-            Spacer(Modifier.height(8.dp))
-            val over = limits > 0 && projected > limits
             Text(
-                rich(stringResource(R.string.month_pace), moneyString(projected, ui.book, st, hide, color = if (over) Mf.negative else Mf.textPrimary)),
+                rich(stringResource(R.string.month_pace), plain("≈ " + if (hide) com.mahdi.finance.ui.design.Money2.masked() else com.mahdi.finance.ui.design.Money2.compact(projected, ui.book))),
+                style = MfType.caption, color = Mf.textTertiary, modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        if (limits > 0) {
+            Spacer(Modifier.height(14.dp))
+            Text(
+                rich(stringResource(R.string.limits_used), moneyString(limitedSpent, ui.book, st, hide, color = Mf.textPrimary), moneyString(limits, ui.book, st, hide, color = Mf.textPrimary)),
                 style = st, color = Mf.textSecondary,
             )
+            Spacer(Modifier.height(8.dp))
+            Progress(limitedSpent.toFloat() / limits, color = if (limitedSpent > limits) Mf.negative else Mf.gold, thickness = 8.dp, marker = dayShare)
+            Text(stringResource(R.string.marker_today), style = MfType.micro, color = Mf.textTertiary, modifier = Modifier.padding(top = 4.dp))
         }
     }
 }

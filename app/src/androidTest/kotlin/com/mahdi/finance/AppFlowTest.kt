@@ -3,6 +3,8 @@ package com.mahdi.finance
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -41,7 +43,18 @@ class AppFlowTest {
         throw AssertionError("'$tag' not shown. Screen:\n" + screen(), e)
     }
 
+    /** Lazy lists compose only what is on screen: scroll each one until [tag] is composed. */
+    private fun reveal(tag: String) {
+        if (rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()) return
+        val lists = rule.onAllNodes(hasScrollToNodeAction())
+        for (i in lists.fetchSemanticsNodes().indices) {
+            if (runCatching { lists[i].performScrollToNode(hasTestTag(tag)) }.isSuccess) return
+        }
+    }
+
     private fun tap(tag: String) {
+        rule.waitForIdle()
+        reveal(tag)
         waitTag(tag)
         rule.waitForIdle()
         val n = rule.onNodeWithTag(tag)

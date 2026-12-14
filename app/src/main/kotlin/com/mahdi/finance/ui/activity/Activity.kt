@@ -28,6 +28,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -168,10 +171,13 @@ fun ActivityScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickReque
                             perDay.toList(), todayIndex, selected = day, onSelect = { day = it }, pips = pips,
                             description = stringResource(R.string.daily_spending), modifier = Modifier.testTag("day_strip"),
                         )
-                        Row(Modifier.fillMaxWidth()) {
-                            Text(Fmt.digits("1"), style = MfType.micro, color = Mf.textTertiary)
-                            Spacer(Modifier.weight(1f))
-                            Text(Fmt.digits(ym.lengthOfMonth().toString()), style = MfType.micro, color = Mf.textTertiary)
+                        // Days run left to right in both languages, like the bars above them.
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Row(Modifier.fillMaxWidth()) {
+                                Text(Fmt.digits("1"), style = MfType.micro, color = Mf.textTertiary)
+                                Spacer(Modifier.weight(1f))
+                                Text(Fmt.digits(ym.lengthOfMonth().toString()), style = MfType.micro, color = Mf.textTertiary)
+                            }
                         }
                         val dSel = day
                         if (dSel != null) {

@@ -19,7 +19,7 @@
     <string name="app_lock_off">Off: the app opens directly on this device</string>
     <string name="app_lock_off_title">Turn off app lock</string>
     <string name="app_lock_on">On: a PIN is asked when the app opens</string>
-    <string name="as_of">as of %1$s</string>
+    <string name="as_of">last activity %1$s</string>
     <string name="at_cost">At what you paid</string>
     <string name="at_recorded">At the value you recorded</string>
     <string name="attention">Needs your attention</string>
@@ -64,17 +64,17 @@
     <string name="home_welcome">Start with your first expense or income. Everything here builds from what you record.</string>
     <string name="in_book">%1$s in your main currency</string>
     <string name="income_word">Income</string>
-    <string name="ins_advance">Pay back the advance from %1$s %2$s</string>
+    <string name="ins_advance">Pay back %2$s of the advance from %1$s %3$s</string>
     <string name="ins_budget_over">%1$s budget exceeded by %2$s</string>
     <string name="ins_budget_risk">At this pace %1$s will pass its budget this month</string>
     <string name="ins_cash_below">Your available balance is %1$s below zero</string>
-    <string name="ins_collect">%1$s owes you, due %2$s</string>
+    <string name="ins_collect">%1$s owes you %2$s, due %3$s</string>
     <string name="ins_goal">You have reached %1$s of “%2$s”</string>
     <string name="ins_goal_date">Goal “%1$s” date %2$s</string>
     <string name="ins_income_down">Income in %1$s was %2$s lower than the month before</string>
     <string name="ins_income_up">Income in %1$s was %2$s higher than the month before</string>
     <string name="ins_rates">No exchange rate for %1$s, so totals are approximate</string>
-    <string name="ins_repay">Repay %1$s %2$s</string>
+    <string name="ins_repay">Repay %2$s to %1$s %3$s</string>
     <string name="ins_spend_down">Spending is %1$s lower than this point last month</string>
     <string name="ins_spend_up">Spending is %1$s higher than this point last month, mostly %2$s</string>
     <string name="ins_spend_up_plain">Spending is %1$s higher than this point last month</string>
@@ -114,8 +114,8 @@
     <string name="open_failed">Could not open your data (%1$s).</string>
     <string name="open_history">Show its history</string>
     <string name="opening_title">Starting balance</string>
-    <string name="outlook_split">%1$s expected in, %2$s due out</string>
-    <string name="outlook_title">Next 30 days</string>
+    <string name="outlook_split">%1$s cash expected in, %2$s due out</string>
+    <string name="outlook_title">Cash outlook</string>
     <string name="outlook_unconverted">Some amounts have no exchange rate and are left out.</string>
     <string name="over_by">Over by %1$s</string>
     <string name="owes_you_x">%1$s owes you</string>
@@ -187,7 +187,6 @@
     <string name="so_far">%1$s so far</string>
     <string name="spend_more">You spent %1$s more than you earned</string>
     <string name="spending_word">Spending</string>
-    <string name="spent_of_limits">spent of %1$s in limits</string>
     <string name="spent_so_far">spent so far this month</string>
     <string name="tab_activity">Activity</string>
     <string name="tab_plan">Planning</string>
@@ -223,4 +222,8 @@
     <string name="worth_empty">Your net-worth path appears after your first month of records.</string>
     <string name="you_owe_advance">Advance from %1$s to pay back</string>
     <string name="you_owe_x">You owe %1$s</string>
+    <string name="limits_used">In categories with a limit: %1$s of %2$s</string>
+    <string name="up_earns">earns %1$s</string>
+    <string name="valued_on">valued %1$s</string>
+    <string name="last_price_on">last price %1$s on %2$s</string>
 </resources>

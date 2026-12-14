@@ -26,6 +26,9 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.MutableIntState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,12 +40,23 @@ import com.mahdi.finance.ui.theme.Mf
 import com.mahdi.finance.ui.theme.MfType
 
 /**
+ * Number of sheets open in the main shell. The command bar steps aside while one is open, so a
+ * sheet's actions are never under it.
+ */
+val LocalSheetsOpen = staticCompositionLocalOf<MutableIntState?> { null }
+
+/**
  * A panel that rises from the bottom over a dimmed screen. Tapping the dim area, the close
  * glyph or Back dismisses it. Used for pickers and details; never for confirmations of money.
  */
 @Composable
 fun Sheet(onDismiss: () -> Unit, title: String? = null, modifier: Modifier = Modifier, tag: String = "sheet", content: @Composable ColumnScope.() -> Unit) {
     BackHandler(onBack = onDismiss)
+    val open = LocalSheetsOpen.current
+    DisposableEffect(open) {
+        open?.let { it.intValue += 1 }
+        onDispose { open?.let { it.intValue -= 1 } }
+    }
     val shown = remember { MutableTransitionState(false).apply { targetState = true } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val maxH = maxHeight * 0.88f
