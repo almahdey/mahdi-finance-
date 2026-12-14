@@ -143,6 +143,12 @@ jobs:
             ./gradlew :app:connectedDebugAndroidTest --stacktrace || touch device-gradle-failed
             adb logcat -d -b crash > device-crash.txt || true
             adb logcat -d -s System.out:I > device-stdout.txt || true
+            ./gradlew :app:installDebug :app:installDebugAndroidTest
+            adb shell am instrument -w -e tbk18 export -e class com.mahdi.finance.CrossDeviceTest#exportForCrossDevice com.mahdi.finance.test/androidx.test.runner.AndroidJUnitRunner | tee tbk18-export.txt
+            mkdir -p tbk18
+            adb pull /data/local/tmp/tbk18.mfbk tbk18/tbk18.mfbk
+            adb pull /data/local/tmp/tbk18.expected.json tbk18/tbk18.expected.json
+            adb uninstall com.mahdi.finance.test
             ./gradlew :app:assembleRelease --stacktrace
             python3 tools/ci/release_smoke.py app/build/outputs/apk/release/app-release.apk 2>&1 | tee release-smoke.txt
 
@@ -174,6 +180,15 @@ jobs:
           sys.exit(0 if ok else 1)
           PY
 
+      - name: Upload TBK-18 archive
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: tbk18-${{ github.run_number }}
+          path: tbk18/
+          if-no-files-found: ignore
+          retention-days: 3
+
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@v5
@@ -184,6 +199,57 @@ jobs:
             app/build/outputs/androidTest-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  cross-device:
+    # TBK-18: the archive exported on the API 36 emulator is restored on a separate, fresh
+    # API 37 emulator that shares nothing with it but the file and the passphrase.
+    needs: device-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: tbk18-${{ github.run_number }}
+          path: tbk18
+
+      - name: Restore on a fresh API 37 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 37
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            ./gradlew :app:installDebug :app:installDebugAndroidTest
+            adb push tbk18/tbk18.mfbk /data/local/tmp/tbk18.mfbk
+            adb push tbk18/tbk18.expected.json /data/local/tmp/tbk18.expected.json
+            adb shell am instrument -w -e tbk18 import -e class com.mahdi.finance.CrossDeviceTest#importOnFreshDevice com.mahdi.finance.test/androidx.test.runner.AndroidJUnitRunner | tee tbk18-import.txt
+            adb shell cat /data/local/tmp/tbk18.result > tbk18-result.txt || true
+
+      - name: TBK-18 result
+        if: always()
+        run: |
+          echo "archive sha256: $(sha256sum tbk18/tbk18.mfbk | cut -c1-64)"
+          tail -40 tbk18-import.txt || true
+          cat tbk18-result.txt || true
+          grep -q "TBK18 PASS" tbk18-result.txt
 
   preview-release:
     # Rolling pre-release per branch so the APK can be downloaded directly on the phone.
