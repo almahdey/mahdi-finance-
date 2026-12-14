@@ -1,0 +1,32 @@
+name: discover-versions
+on:
+  workflow_dispatch:
+  push:
+    branches: [ 'claude/mvp-m1-foundation' ]
+    paths: [ '.github/workflows/discover.yml' ]
+permissions:
+  contents: read
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Google Maven latest versions
+        run: |
+          for a in com/android/tools/build/gradle androidx/compose/compose-bom androidx/activity/activity-compose androidx/core/core-ktx \
+                   androidx/lifecycle/lifecycle-runtime-compose androidx/lifecycle/lifecycle-viewmodel-compose androidx/navigation/navigation-compose \
+                   androidx/room/room-runtime androidx/sqlite/sqlite androidx/work/work-runtime-ktx androidx/biometric/biometric \
+                   androidx/hilt/hilt-navigation-compose androidx/hilt/hilt-work androidx/hilt/hilt-compiler androidx/datastore/datastore-preferences \
+                   androidx/compose/material3/material3 androidx/compose/material/material-icons-extended androidx/compose/ui/ui \
+                   androidx/test/ext/junit androidx/test/runner androidx/test/espresso/espresso-core androidx/profileinstaller/profileinstaller \
+                   androidx/core/core-splashscreen androidx/room/room-testing androidx/work/work-testing androidx/benchmark/benchmark-macro-junit4; do
+            x=$(curl -s https://dl.google.com/dl/android/maven2/$a/maven-metadata.xml)
+            rel=$(echo "$x" | grep -o '<release>[^<]*' | sed 's/<release>//')
+            vs=$(echo "$x" | grep -o '<version>[^<]*' | sed 's/<version>//' | grep -v -i 'alpha\|beta\|rc\|dev' | tail -3 | tr '\n' ' ')
+            echo "::notice title=$a::release=$rel stable=$vs"
+          done
+      - name: SDK packages
+        run: |
+          SM=$(ls $ANDROID_HOME/cmdline-tools/*/bin/sdkmanager | head -1)
+          echo "::notice title=sdk-installed::$(ls $ANDROID_HOME/platforms | tr '\n' ' ') | bt: $(ls $ANDROID_HOME/build-tools | tr '\n' ' ')"
+          echo "::notice title=sdk-avail::$($SM --list 2>/dev/null | grep -o 'platforms;android-3[0-9][^ ]*\|build-tools;3[5-9][^ ]*' | sort -u | tr '\n' ' ')"
+          echo "::notice title=java::$(java -version 2>&1 | head -1) | $(ls /usr/lib/jvm | tr '\n' ' ')"
