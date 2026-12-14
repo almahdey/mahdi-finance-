@@ -16,4 +16,4 @@ dependencyResolutionManagement {
 // Pure-Kotlin engines. Standalone build (buildable anywhere: `cd core && ../gradlew test`)
 // and included by the root Android build.
 rootProject.name = "core"
-include(":money", ":ledger")
+include(":money", ":ledger", ":backup")
