@@ -13,6 +13,10 @@ data class AccountTotalRow(val accountId: Long, val book: Long)
 
 data class DayTotalRow(val day: String, val income: Long, val expense: Long)
 
+data class DayNetRow(val day: String, val book: Long)
+
+data class AccountDayRow(val accountId: Long, val day: String, val book: Long)
+
 @Dao
 interface RefDao {
     @Query("SELECT value FROM meta WHERE key = :key")
@@ -174,6 +178,40 @@ interface LedgerDao {
            GROUP BY e.entry_date ORDER BY e.entry_date""",
     )
     fun daily(from: String, to: String): Flow<List<DayTotalRow>>
+
+    /**
+     * Net change of everything owned minus owed (book, debit-positive over asset and liability
+     * accounts) per day. Its running sum is net worth at recorded values; read-only, for trends.
+     */
+    @Query(
+        """SELECT e.entry_date AS day,
+             COALESCE(SUM(CASE l.side WHEN 'D' THEN l.book_amount_minor ELSE -l.book_amount_minor END), 0) AS book
+           FROM journal_line l JOIN journal_entry e ON e.id = l.entry_id
+           JOIN account a ON a.id = l.account_id
+           WHERE e.status = 'POSTED' AND a.type IN ('ASSET', 'LIABILITY')
+           GROUP BY e.entry_date ORDER BY e.entry_date""",
+    )
+    fun netByDay(): Flow<List<DayNetRow>>
+
+    /** Date of the last posted movement on each account (a value's "as of" date). Read-only. */
+    @Query(
+        """SELECT l.account_id AS accountId, MAX(e.entry_date) AS day, 0 AS book
+           FROM journal_line l JOIN journal_entry e ON e.id = l.entry_id
+           WHERE e.status = 'POSTED'
+           GROUP BY l.account_id""",
+    )
+    fun lastMovement(): Flow<List<AccountDayRow>>
+
+    /** Book movement per income/expense account per day since [from] (debit-positive). */
+    @Query(
+        """SELECT l.account_id AS accountId, e.entry_date AS day,
+             COALESCE(SUM(CASE l.side WHEN 'D' THEN l.book_amount_minor ELSE -l.book_amount_minor END), 0) AS book
+           FROM journal_line l JOIN journal_entry e ON e.id = l.entry_id
+           JOIN account a ON a.id = l.account_id
+           WHERE e.status = 'POSTED' AND a.type IN ('INCOME', 'EXPENSE') AND e.entry_date >= :from
+           GROUP BY l.account_id, e.entry_date""",
+    )
+    fun pnlByDay(from: String): Flow<List<AccountDayRow>>
 
     @Query(
         """SELECT e.* FROM journal_entry e JOIN journal_line l ON l.entry_id = e.id

@@ -33,7 +33,10 @@ import com.mahdi.finance.money.Money
 import com.mahdi.finance.money.MoneyException
 import com.mahdi.finance.money.Rate
 import com.mahdi.finance.security.SessionManager
+import com.mahdi.finance.ui.design.UndoBus
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.StateFlow
@@ -156,6 +159,25 @@ class MainViewModel(private val session: SessionManager, val prefs: Prefs) : Vie
     val lots: StateFlow<List<InvestmentLotEntity>> = db.plan().allLots().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
     val prices: StateFlow<List<AssetPriceEntity>> = db.plan().latestPrices().guard().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    /** Income/expense per account per day for the last 13 months (trends, insights, budgets). */
+    private val pnlRows = db.ledger().pnlByDay(LocalDate.now().minusMonths(13).withDayOfMonth(1).toString()).guard()
+
+    /**
+     * One derived view of the book for Home, Planning and Wealth, rebuilt off the main thread
+     * whenever the ledger changes. Null until the first build.
+     */
+    val dashboard: StateFlow<Dashboard?> = combine(
+        ui,
+        combine(pnlRows, db.ledger().netByDay().guard()) { a, b -> a to b },
+        combine(debts, sessions) { a, b -> a to b },
+        combine(goals, budgets) { a, b -> a to b },
+    ) { u, (p, n), (d, s), (g, b) ->
+        if (!u.ready) null else Dashboard.build(u, p, n, d, s, g, b, LocalDate.now())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Short-lived message with an optional undo (shared by every screen of the session). */
+    val undo = UndoBus()
+
     /** Runs a write; maps engine errors to a code the UI localizes. Never auto-retries. */
     fun write(onDone: () -> Unit = {}, onError: (String) -> Unit = {}, block: suspend LedgerService.() -> Unit) {
         viewModelScope.launch {
@@ -175,6 +197,23 @@ class MainViewModel(private val session: SessionManager, val prefs: Prefs) : Vie
                 if (session.isUnlocked) onError("DB")
             }
         }
+    }
+
+    /** Records a new transaction and offers undo (undo = delete, which leaves a mirrored trail). */
+    fun record(form: TxnForm, message: String, undoLabel: String, onDone: () -> Unit = {}, onError: (String) -> Unit = {}) {
+        var id = 0L
+        write({
+            onDone()
+            undo.show(message, undoLabel) { write { delete(id) } }
+        }, onError) { id = create(form) }
+    }
+
+    /** Deletes with an undo that restores the same transaction. */
+    fun deleteWithUndo(txnId: Long, message: String, undoLabel: String, onDone: () -> Unit = {}, onError: (String) -> Unit = {}) {
+        write({
+            onDone()
+            undo.show(message, undoLabel) { write { undoDelete(txnId) } }
+        }, onError) { delete(txnId) }
     }
 
     fun save(form: TxnForm, txnId: Long?, onDone: () -> Unit, onError: (String) -> Unit) =

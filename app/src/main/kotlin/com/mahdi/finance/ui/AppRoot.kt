@@ -19,20 +19,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Backspace
-import androidx.compose.material.icons.filled.Fingerprint
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -50,8 +41,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -65,8 +58,14 @@ import com.mahdi.finance.Prefs
 import com.mahdi.finance.R
 import com.mahdi.finance.security.LockState
 import com.mahdi.finance.security.SessionManager
+import com.mahdi.finance.ui.design.Atmosphere
+import com.mahdi.finance.ui.design.Chip
+import com.mahdi.finance.ui.design.GoldButton
+import com.mahdi.finance.ui.design.Ic
 import com.mahdi.finance.ui.main.MainScaffold
 import com.mahdi.finance.ui.theme.Mf
+import com.mahdi.finance.ui.theme.MfType
+import com.mahdi.finance.ui.theme.Readex
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -85,7 +84,8 @@ fun AppRoot(session: SessionManager, prefs: Prefs, activity: FragmentActivity) {
     Surface(Modifier.fillMaxSize(), color = Mf.bg) {
         when (state) {
             LockState.NEEDS_SETUP -> SetupScreen(session, prefs, activity)
-            LockState.LOCKED -> LockScreen(session, prefs, activity)
+            // With the app lock off the book opens straight away (the database stays encrypted).
+            LockState.LOCKED -> if (session.vault.isLockEnabled) LockScreen(session, prefs, activity) else AutoOpen(session, prefs)
             LockState.UNLOCKED -> key(generation) {
                 // Every unlock gets a fresh ViewModel store; it is cleared when the app locks.
                 val owner = remember {
@@ -106,6 +106,9 @@ fun setAppLanguage(activity: FragmentActivity, tag: String) {
     activity.getSystemService(LocaleManager::class.java).applicationLocales =
         if (tag.isEmpty()) LocaleList.getEmptyLocaleList() else LocaleList.forLanguageTags(tag)
 }
+
+fun appLanguage(activity: FragmentActivity): String =
+    activity.getSystemService(LocaleManager::class.java).applicationLocales.toLanguageTags()
 
 fun biometricAvailable(activity: FragmentActivity): Boolean =
     BiometricManager.from(activity).canAuthenticate(BIOMETRIC_STRONG) == BiometricManager.BIOMETRIC_SUCCESS
@@ -140,30 +143,35 @@ fun runBiometric(
 
 @Composable
 fun PinDots(count: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.testTag("pin_dots")) {
         repeat(PIN_LENGTH) { i ->
             Box(
-                Modifier.size(14.dp).clip(CircleShape)
-                    .background(if (i < count) Mf.gold else Mf.surface3)
-                    .border(1.dp, Mf.outline, CircleShape),
+                Modifier.size(12.dp).clip(CircleShape)
+                    .background(if (i < count) Mf.gold else Mf.surface2)
+                    .border(1.dp, if (i < count) Mf.goldBright else Mf.outline, CircleShape),
             )
         }
     }
 }
 
-/** Custom keypad (no IME, so no keyboard learning of the PIN; 07 §3). */
+/** Custom keypad (no IME, so no keyboard learning of the PIN; 07 §3). Always left-to-right. */
 @Composable
 fun PinPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit, extra: (@Composable () -> Unit)? = null) {
     val rows = listOf("123", "456", "789")
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        rows.forEach { r ->
-            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) { r.forEach { d -> PinKey(d.toString(), enabled) { onDigit(d) } } }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(22.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) { extra?.invoke() }
-            PinKey("0", enabled) { onDigit('0') }
-            Box(Modifier.size(72.dp).clip(CircleShape).clickable(enabled = enabled) { onDelete() }, contentAlignment = Alignment.Center) {
-                Icon(Icons.AutoMirrored.Filled.Backspace, contentDescription = stringResource(R.string.delete), tint = Mf.textSecondary)
+    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            rows.forEach { r ->
+                Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) { r.forEach { d -> PinKey(d.toString(), enabled) { onDigit(d) } } }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(72.dp), contentAlignment = Alignment.Center) { extra?.invoke() }
+                PinKey("0", enabled) { onDigit('0') }
+                Box(
+                    Modifier.size(72.dp).clip(CircleShape).clickable(enabled = enabled, role = Role.Button) { onDelete() }.testTag("pin_delete"),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Ic.Backspace, contentDescription = stringResource(R.string.delete), tint = Mf.textSecondary, modifier = Modifier.size(26.dp))
+                }
             }
         }
     }
@@ -172,102 +180,106 @@ fun PinPad(enabled: Boolean, onDigit: (Char) -> Unit, onDelete: () -> Unit, extr
 @Composable
 private fun PinKey(label: String, enabled: Boolean, onClick: () -> Unit) {
     Box(
-        Modifier.size(72.dp).clip(CircleShape).background(Mf.surface2).clickable(enabled = enabled, onClick = onClick),
+        Modifier.size(72.dp).clip(CircleShape).background(Mf.surface2.copy(alpha = 0.7f)).border(1.dp, Mf.hairline, CircleShape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).testTag("pin_$label"),
         contentAlignment = Alignment.Center,
     ) {
-        Text(Fmt.digits(label), fontSize = 26.sp, color = if (enabled) Mf.textPrimary else Mf.textTertiary)
+        Text(
+            Fmt.digits(label),
+            style = if (Fmt.arabicDigits) MfType.figure.copy(fontFamily = Readex, fontSize = 26.sp) else MfType.figure.copy(fontSize = 26.sp),
+            color = if (enabled) Mf.textPrimary else Mf.textTertiary,
+        )
     }
 }
 
 @Composable
-private fun Brand() {
+fun Brand() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("MAHDI FINANCE", color = Mf.gold, fontWeight = FontWeight.SemiBold, fontSize = 22.sp, letterSpacing = 3.sp)
-        Text(stringResource(R.string.tagline), color = Mf.textSecondary, style = MaterialTheme.typography.bodySmall)
+        Text("MAHDI FINANCE", style = TextStyle(brush = Mf.goldMetal, fontFamily = Readex, fontSize = 22.sp, letterSpacing = 4.sp))
+        Spacer(Modifier.height(4.dp))
+        Text(stringResource(R.string.tagline), style = MfType.caption, color = Mf.textSecondary, textAlign = TextAlign.Center)
     }
 }
 
-private enum class SetupStep { WELCOME, PIN, CONFIRM, WORKING }
-
+/**
+ * First run: language and main currency, then straight in. No PIN is asked for; the book is
+ * encrypted with a key held by this device. A PIN can be added later in Settings → Security.
+ */
 @Composable
 fun SetupScreen(session: SessionManager, prefs: Prefs, activity: FragmentActivity) {
-    var step by remember { mutableStateOf(SetupStep.WELCOME) }
     var book by remember { mutableStateOf("IQD") }
-    var pin by remember { mutableStateOf("") }
-    var first by remember { mutableStateOf("") }
+    var working by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    val mismatch = stringResource(R.string.pin_mismatch)
     val failed = stringResource(R.string.setup_failed)
+    val lang = appLanguage(activity)
 
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Brand()
-        Spacer(Modifier.height(32.dp))
-        when (step) {
-            SetupStep.WELCOME -> {
-                Text(stringResource(R.string.setup_language), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = false, onClick = { setAppLanguage(activity, "en") }, label = { Text("English") })
-                    FilterChip(selected = false, onClick = { setAppLanguage(activity, "ar") }, label = { Text("العربية") })
-                }
-                Spacer(Modifier.height(24.dp))
-                Text(stringResource(R.string.setup_book_currency), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.setup_book_currency_hint), color = Mf.textSecondary, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("IQD", "USD").forEach { c -> FilterChip(selected = book == c, onClick = { book = c }, label = { Text(c) }) }
-                }
-                Spacer(Modifier.height(32.dp))
-                Button(onClick = { step = SetupStep.PIN }, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.next)) }
+    Atmosphere(warm = 1.2f) {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).testTag("setup"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Spacer(Modifier.weight(1f))
+            Brand()
+            Spacer(Modifier.height(28.dp))
+            Text(stringResource(R.string.setup_welcome), style = MfType.title, color = Mf.textPrimary, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(36.dp))
+            Text(stringResource(R.string.setup_language), style = MfType.caption, color = Mf.textTertiary)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Chip("العربية", lang.startsWith("ar"), { setAppLanguage(activity, "ar") }, Modifier.testTag("setup_ar"))
+                Chip("English", lang.startsWith("en"), { setAppLanguage(activity, "en") }, Modifier.testTag("setup_en"))
             }
-            SetupStep.PIN, SetupStep.CONFIRM -> {
-                Text(stringResource(if (step == SetupStep.PIN) R.string.setup_create_pin else R.string.setup_confirm_pin), style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(16.dp))
-                PinDots(pin.length)
-                error?.let { Spacer(Modifier.height(8.dp)); Text(it, color = Mf.negative) }
-                Spacer(Modifier.height(24.dp))
-                PinPad(
-                    enabled = true,
-                    onDigit = { d ->
-                        if (pin.length < PIN_LENGTH) pin += d
-                        if (pin.length == PIN_LENGTH) {
-                            if (step == SetupStep.PIN) {
-                                first = pin; pin = ""; error = null; step = SetupStep.CONFIRM
-                            } else if (pin != first) {
-                                pin = ""; first = ""; error = mismatch; step = SetupStep.PIN
-                            } else {
-                                step = SetupStep.WORKING
-                                val bytes = pin.toByteArray()
-                                pin = ""; first = ""
-                                scope.launch {
-                                    try {
-                                        withContext(Dispatchers.Default) {
-                                            val dek = session.vault.setUp(bytes)
-                                            bytes.fill(0)
-                                            prefs.book = book
-                                            session.open(dek, seedBook = book)
-                                        }
-                                    } catch (t: Throwable) {
-                                        error = failed + " (" + t.javaClass.simpleName + ")"
-                                        step = SetupStep.PIN
-                                    }
-                                }
+            Spacer(Modifier.height(24.dp))
+            Text(stringResource(R.string.setup_book_currency), style = MfType.caption, color = Mf.textTertiary)
+            Spacer(Modifier.height(8.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("IQD", "USD").forEach { c -> Chip(c, book == c, { book = c }, Modifier.testTag("setup_$c")) }
+            }
+            Text(stringResource(R.string.setup_book_currency_hint), style = MfType.caption, color = Mf.textTertiary, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp))
+            Spacer(Modifier.weight(1f))
+            error?.let { Text(it, style = MfType.caption, color = Mf.negative, textAlign = TextAlign.Center) }
+            Text(stringResource(R.string.setup_private), style = MfType.caption, color = Mf.textSecondary, textAlign = TextAlign.Center, modifier = Modifier.padding(vertical = 12.dp))
+            if (working) {
+                CircularProgressIndicator(color = Mf.gold, modifier = Modifier.size(28.dp))
+            } else {
+                GoldButton(stringResource(R.string.setup_start), {
+                    working = true
+                    error = null
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.Default) {
+                                prefs.book = book
+                                session.setUpWithoutLock(book)
                             }
+                        } catch (t: Throwable) {
+                            error = failed + " (" + t.javaClass.simpleName + ")"
+                            working = false
                         }
-                    },
-                    onDelete = { if (pin.isNotEmpty()) pin = pin.dropLast(1) },
-                )
+                    }
+                }, Modifier.fillMaxWidth().testTag("setup_start"))
             }
-            SetupStep.WORKING -> {
-                CircularProgressIndicator(color = Mf.gold)
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.setup_securing), color = Mf.textSecondary)
-            }
+        }
+    }
+}
+
+/** Lock off: open the book with the device key as soon as this is shown. */
+@Composable
+private fun AutoOpen(session: SessionManager, prefs: Prefs) {
+    var failed by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            withContext(Dispatchers.IO) { session.openWithoutLock(prefs.book) }
+        } catch (t: Throwable) {
+            failed = t.javaClass.simpleName
+        }
+    }
+    Atmosphere {
+        Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+            Brand()
+            Spacer(Modifier.height(24.dp))
+            val f = failed
+            if (f != null) Text(stringResource(R.string.open_failed, f), style = MfType.body, color = Mf.negative, textAlign = TextAlign.Center)
         }
     }
 }
@@ -311,67 +323,70 @@ fun LockScreen(session: SessionManager, prefs: Prefs, activity: FragmentActivity
 
     LaunchedEffect(Unit) { if (session.vault.isBiometricEnabled) tryBiometric() }
 
-    Column(
-        Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Brand()
-        Spacer(Modifier.height(36.dp))
-        Text(stringResource(R.string.enter_pin), style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(16.dp))
-        PinDots(pin.length)
-        Spacer(Modifier.height(10.dp))
-        when {
-            waitMs > 0 -> Text(stringResource(R.string.pin_wait, Fmt.digits(((waitMs + 999) / 1000).toString())), color = Mf.warning)
-            message != null -> Text(message!!, color = Mf.negative)
-            busy -> CircularProgressIndicator(Modifier.size(20.dp), color = Mf.gold, strokeWidth = 2.dp)
-            else -> Spacer(Modifier.height(20.dp))
+    Atmosphere {
+        Column(
+            Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).testTag("lock"),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Brand()
+            Spacer(Modifier.height(36.dp))
+            Text(stringResource(R.string.enter_pin), style = MfType.heading, color = Mf.textPrimary)
+            Spacer(Modifier.height(16.dp))
+            PinDots(pin.length)
+            Spacer(Modifier.height(10.dp))
+            val m = message
+            when {
+                waitMs > 0 -> Text(stringResource(R.string.pin_wait, Fmt.digits(((waitMs + 999) / 1000).toString())), style = MfType.caption, color = Mf.warning)
+                m != null -> Text(m, style = MfType.caption, color = Mf.negative)
+                busy -> CircularProgressIndicator(Modifier.size(20.dp), color = Mf.gold, strokeWidth = 2.dp)
+                else -> Spacer(Modifier.height(20.dp))
+            }
+            Spacer(Modifier.height(20.dp))
+            PinPad(
+                enabled = !busy && waitMs == 0L,
+                onDigit = { d ->
+                    if (pin.length < PIN_LENGTH) pin += d
+                    if (pin.length == PIN_LENGTH) {
+                        val bytes = pin.toByteArray()
+                        pin = ""
+                        busy = true
+                        scope.launch {
+                            val ok = withContext(Dispatchers.Default) {
+                                session.throttle.beginAttempt()
+                                val dek = try {
+                                    session.vault.unlockWithPin(bytes)
+                                } finally {
+                                    bytes.fill(0)
+                                }
+                                if (dek != null) {
+                                    session.throttle.success()
+                                    session.open(dek, seedBook = prefs.book)
+                                    true
+                                } else {
+                                    session.throttle.failed()
+                                    false
+                                }
+                            }
+                            busy = false
+                            if (!ok) {
+                                message = wrong
+                                tick++
+                            }
+                        }
+                    }
+                },
+                onDelete = { if (pin.isNotEmpty()) pin = pin.dropLast(1) },
+                extra = {
+                    if (session.vault.isBiometricEnabled && !session.throttle.biometricLockedOut) {
+                        Box(Modifier.size(72.dp).clip(CircleShape).clickable(role = Role.Button) { tryBiometric() }, contentAlignment = Alignment.Center) {
+                            Icon(Ic.Fingerprint, contentDescription = bioTitle, tint = Mf.gold, modifier = Modifier.size(34.dp))
+                        }
+                    }
+                },
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(stringResource(R.string.no_wipe_note), style = MfType.caption, color = Mf.textTertiary, textAlign = TextAlign.Center)
         }
-        Spacer(Modifier.height(20.dp))
-        PinPad(
-            enabled = !busy && waitMs == 0L,
-            onDigit = { d ->
-                if (pin.length < PIN_LENGTH) pin += d
-                if (pin.length == PIN_LENGTH) {
-                    val bytes = pin.toByteArray()
-                    pin = ""
-                    busy = true
-                    scope.launch {
-                        val ok = withContext(Dispatchers.Default) {
-                            session.throttle.beginAttempt()
-                            val dek = try {
-                                session.vault.unlockWithPin(bytes)
-                            } finally {
-                                bytes.fill(0)
-                            }
-                            if (dek != null) {
-                                session.throttle.success()
-                                session.open(dek, seedBook = prefs.book)
-                                true
-                            } else {
-                                session.throttle.failed()
-                                false
-                            }
-                        }
-                        busy = false
-                        if (!ok) {
-                            message = wrong
-                            tick++
-                        }
-                    }
-                }
-            },
-            onDelete = { if (pin.isNotEmpty()) pin = pin.dropLast(1) },
-            extra = {
-                if (session.vault.isBiometricEnabled && !session.throttle.biometricLockedOut) {
-                    IconButton(onClick = { tryBiometric() }) {
-                        Icon(Icons.Filled.Fingerprint, contentDescription = bioTitle, tint = Mf.gold, modifier = Modifier.size(34.dp))
-                    }
-                }
-            },
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(stringResource(R.string.no_wipe_note), color = Mf.textTertiary, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center)
     }
 }

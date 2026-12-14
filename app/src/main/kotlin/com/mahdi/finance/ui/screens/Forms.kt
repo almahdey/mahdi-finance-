@@ -116,12 +116,19 @@ fun TxnFormScreen(vm: MainViewModel, nav: NavHostController, type: TxnType, txnI
             if (type == TxnType.EXPENSE || type == TxnType.INCOME || type == TxnType.TRANSFER) s.account = ui.cashLike.firstOrNull()?.id
             extra.toLongOrNull()?.let {
                 when (type) {
-                    TxnType.WORK, TxnType.WAGE_PAYMENT, TxnType.ADVANCE -> s.counterparty = it
+                    TxnType.WORK, TxnType.WAGE_PAYMENT, TxnType.ADVANCE, TxnType.ADVANCE_REPAY -> s.counterparty = it
                     TxnType.INVEST -> s.asset = it
                     else -> s.account = it
                 }
             }
-            if (type == TxnType.DEBT && extra.isNotEmpty() && extra.toLongOrNull() == null) s.action = extra
+            // Debt actions arrive as "REPAY" or "REPAY:<counterpartyId>" from contextual verbs.
+            if (type == TxnType.DEBT && extra.isNotEmpty() && extra.toLongOrNull() == null) {
+                s.action = extra.substringBefore(':')
+                extra.substringAfter(':', "").toLongOrNull()?.let { s.counterparty = it }
+            }
+            if (s.account == null && type in setOf(TxnType.WAGE_PAYMENT, TxnType.ADVANCE, TxnType.ADVANCE_REPAY, TxnType.DEBT, TxnType.INVEST_INCOME)) {
+                s.account = ui.cashLike.firstOrNull()?.id
+            }
             if (type == TxnType.INVEST_INCOME && txnId == null) s.action = ChartOfAccounts.DIVIDENDS
         }
     }

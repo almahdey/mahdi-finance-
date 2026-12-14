@@ -103,6 +103,39 @@ class SessionManager @Inject constructor(@ApplicationContext private val context
         _state.value = LockState.UNLOCKED
     }
 
+    /** Opens the book when the app lock is off (no PIN): the DEK comes from the device key. */
+    fun openWithoutLock(seedBook: String?) = open(vault.unlockOpen(), seedBook)
+
+    /** First run without an app lock (the default): new DEK, device-wrapped, book seeded. */
+    fun setUpWithoutLock(book: String) = open(vault.setUpOpen(), seedBook = book)
+
+    /** Turns the app lock on with [pin]; the database key itself does not change. */
+    fun enableLock(pin: ByteArray) = withDek { vault.enableLock(it, pin) }
+
+    /**
+     * Turns the app lock off after checking the current PIN (attempt-limited like unlocking).
+     * Returns false for a wrong PIN.
+     */
+    fun disableLock(pin: ByteArray): Boolean {
+        throttle.beginAttempt()
+        val dek = try {
+            vault.unlockWithPin(pin)
+        } finally {
+            pin.fill(0)
+        }
+        if (dek == null) {
+            throttle.failed()
+            return false
+        }
+        throttle.success()
+        try {
+            vault.disableLock(dek)
+        } finally {
+            dek.fill(0)
+        }
+        return true
+    }
+
     fun requireDb(): MahdiDatabase = db ?: throw IllegalStateException("locked")
     fun ledger(): LedgerService = service ?: throw IllegalStateException("locked")
     val isUnlocked: Boolean get() = db != null

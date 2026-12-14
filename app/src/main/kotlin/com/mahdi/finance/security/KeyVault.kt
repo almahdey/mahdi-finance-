@@ -60,16 +60,32 @@ object Argon2Kdf {
  * Key hierarchy (07 §1, Model B). The 256-bit DEK (SQLCipher raw key) is stored only wrapped:
  *  - dek.pin = AES-GCM(K_dev, AES-GCM(K_pin, DEK)), K_pin = Argon2id(PIN, salt);
  *  - dek.bio = AES-GCM(K_bio, DEK), K_bio requires a strong-biometric match per use.
- * A GCM tag failure means a wrong PIN, so no PIN hash is stored. No auto-wipe, ever.
+ *  - dek.open = AES-GCM(K_open, DEK) when the app lock is off (the owner's default). K_open is a
+ *    non-exportable Keystore key usable only while the phone itself is unlocked (where the
+ *    device supports it). The database stays encrypted either way; the app lock only decides
+ *    whether opening the app also asks for the PIN.
+ * Exactly one of dek.pin / dek.open is authoritative: when both exist (a switch was cut short),
+ * the PIN wins and dek.open is removed. A GCM tag failure means a wrong PIN, so no PIN hash is
+ * stored. No auto-wipe, ever.
  */
 class KeyVault(context: Context) {
     private val dir = File(context.noBackupFilesDir, "keys").apply { mkdirs() }
     private val pinFile = File(dir, "dek.pin")
     private val bioFile = File(dir, "dek.bio")
     private val paramsFile = File(dir, "pin.params")
+    private val openFile = File(dir, "dek.open")
     private val rnd = SecureRandom()
 
-    val isSetUp: Boolean get() = pinFile.exists() && paramsFile.exists()
+    init {
+        if (isLockEnabled && openFile.exists()) {
+            openFile.delete()
+            runCatching { keyStore().deleteEntry(ALIAS_OPEN) }
+        }
+    }
+
+    /** The app lock (PIN, optionally biometric) is on. */
+    val isLockEnabled: Boolean get() = pinFile.exists() && paramsFile.exists()
+    val isSetUp: Boolean get() = isLockEnabled || openFile.exists()
     val isBiometricEnabled: Boolean get() = bioFile.exists()
 
     private fun keyStore() = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
@@ -172,6 +188,60 @@ class KeyVault(context: Context) {
     /** PIN change: re-wraps the DEK; the database is not re-encrypted (07 §2.4). */
     fun changePin(dek: ByteArray, newPin: ByteArray) = wrapWithPin(dek, newPin, Argon2Kdf.calibrate())
 
+    private fun openKey(create: Boolean): SecretKey? {
+        val ks = keyStore()
+        (ks.getKey(ALIAS_OPEN, null) as? SecretKey)?.let { return it }
+        if (!create) return null
+        fun spec(unlockedOnly: Boolean) = KeyGenParameterSpec.Builder(ALIAS_OPEN, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .apply { if (unlockedOnly) setUnlockedDeviceRequired(true) }
+            .build()
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
+        return try {
+            gen.init(spec(unlockedOnly = true))
+            gen.generateKey()
+        } catch (e: Exception) {
+            // Some devices (and emulators without a screen lock) refuse unlocked-device-bound keys.
+            runCatching { ks.deleteEntry(ALIAS_OPEN) }
+            gen.init(spec(unlockedOnly = false))
+            gen.generateKey()
+        }
+    }
+
+    /** First setup without an app lock: generates the DEK and wraps it with the device key only. */
+    fun setUpOpen(): ByteArray {
+        val dek = ByteArray(32).also { rnd.nextBytes(it) }
+        writeAtomic(openFile, seal(openKey(create = true)!!, dek))
+        return dek
+    }
+
+    /** The DEK when the app lock is off. */
+    fun unlockOpen(): ByteArray {
+        check(!isLockEnabled) { "app lock is on" }
+        val key = openKey(create = false) ?: error("device key missing")
+        return open(key, openFile.readBytes())
+    }
+
+    /** Turns the app lock on: the DEK is wrapped with the PIN, then the open wrap is removed. */
+    fun enableLock(dek: ByteArray, pin: ByteArray) {
+        wrapWithPin(dek, pin, Argon2Kdf.calibrate())
+        openFile.delete()
+        runCatching { keyStore().deleteEntry(ALIAS_OPEN) }
+    }
+
+    /**
+     * Turns the app lock off (the caller has just verified the current PIN): the open wrap is
+     * written first, then the PIN and biometric wraps are removed.
+     */
+    fun disableLock(dek: ByteArray) {
+        writeAtomic(openFile, seal(openKey(create = true)!!, dek))
+        disableBiometric()
+        pinFile.delete()
+        paramsFile.delete()
+    }
+
     /** Cipher for enabling biometric unlock; must be passed to BiometricPrompt as a CryptoObject. */
     fun bioEncryptCipher(): Cipher {
         val key = try {
@@ -215,6 +285,7 @@ class KeyVault(context: Context) {
         private const val TRANSFORM = "AES/GCM/NoPadding"
         private const val ALIAS_DEV = "mahdi_k_dev"
         private const val ALIAS_BIO = "mahdi_k_bio"
+        private const val ALIAS_OPEN = "mahdi_k_open"
     }
 }
 
