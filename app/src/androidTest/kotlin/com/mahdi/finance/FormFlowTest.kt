@@ -9,6 +9,8 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -70,11 +72,12 @@ class FormFlowTest {
 
     private fun balance(name: String): Long = runBlocking {
         val db = app().session.requireDb()
-        val id = db.accounts().allNow().first { it.nameEn == name }.id
+        val all = db.accounts().allNow()
+        val id = (all.firstOrNull { it.nameEn == name } ?: error("no account '$name'; accounts: ${all.map { it.nameEn }}")).id
         db.ledger().balancesNow().firstOrNull { it.accountId == id }?.amount ?: 0L
     }
 
-    private fun openForm(tile: String) {
+    private fun openForm(tile: String) = step("open the $tile form") {
         rule.waitForIdle()
         rule.onAllNodesWithText("Add").onFirst().performClick()
         rule.waitUntilAtLeastOneExists(exactly(tile) and hasClickAction(), 10_000)
@@ -82,18 +85,40 @@ class FormFlowTest {
         rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText("Amount (IQD)", substring = true), 10_000)
     }
 
-    private fun typeAmount(text: String) =
+    private fun typeAmount(text: String) = step("type $text") {
         rule.onNode(hasSetTextAction() and hasText("Amount (IQD)", substring = true)).performTextInput(text)
+        rule.waitUntilAtLeastOneExists(hasSetTextAction() and hasText(text), 5_000)
+    }
 
-    private fun pick(field: String, item: String) {
+    /** Every window (screen, dialogs, sheets) and the ledger balances, for a failure message. */
+    private fun dump(): String {
+        val screen = runCatching { rule.onAllNodes(isRoot()).printToString() }.getOrElse { "(no tree: $it)" }
+        val ledger = runBlocking {
+            val db = app().session.requireDb()
+            val names = db.accounts().allNow().associate { it.id to it.nameEn }
+            db.ledger().balancesNow().joinToString("\n") { "${names[it.accountId]}: ${it.amount}" }
+        }
+        return "Balances:\n$ledger\nScreen:\n$screen"
+    }
+
+    private fun step(what: String, block: () -> Unit) {
+        try {
+            block()
+        } catch (e: Throwable) {
+            throw AssertionError("$what failed.\n" + dump(), e)
+        }
+    }
+
+    private fun pick(field: String, item: String) = step("pick '$item' in '$field'") {
         rule.onAllNodesWithText(field).onFirst().performClick()
         val choice = hasText(item) and hasAnyAncestor(isDialog())
         rule.waitUntilAtLeastOneExists(choice, 5_000)
         rule.onNode(choice).performClick()
         rule.waitUntil(5_000) { rule.onAllNodes(isDialog()).fetchSemanticsNodes().isEmpty() }
+        rule.waitUntilAtLeastOneExists(hasText(item) and !hasAnyAncestor(isDialog()), 5_000) // the field shows it
     }
 
-    private fun save(expect: () -> Boolean) {
+    private fun save(what: String, expect: () -> Boolean) = step("save $what") {
         rule.onNodeWithText("Save").performScrollTo().performClick()
         rule.waitUntil(15_000) { expect() }
         waitFor("Net worth", 15_000) // the form closed
@@ -124,20 +149,20 @@ class FormFlowTest {
         typeAmount("250000")
         pick("Category", "Business and Freelance Income")
         pick("Received into", cash)
-        save { balance(cash) == cash0 + 250_000 }
+        save("income") { balance(cash) == cash0 + 250_000 }
 
         openForm("Expense")
         typeAmount("40000")
         pick("Category", expenseName)
         pick("Paid from", cash)
-        save { balance(cash) == cash0 + 210_000 }
+        save("expense") { balance(cash) == cash0 + 210_000 }
 
         val bank0 = balance(bank)
         openForm("Transfer")
         typeAmount("10000")
         pick("From account", cash)
         pick("To account", bank)
-        save { balance(bank) == bank0 + 10_000 }
+        save("transfer") { balance(bank) == bank0 + 10_000 }
 
         assertEquals(cash0 + 200_000, balance(cash))
         assertEquals(0L, trialBalance())
