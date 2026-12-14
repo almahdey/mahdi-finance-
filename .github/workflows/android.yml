@@ -32,6 +32,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v5
 
+      - name: Maven Central mirror (runners get HTTP 429 from repo.maven.apache.org)
+        run: mkdir -p ~/.gradle/init.d && cp tools/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+
       - name: Core engines — golden vectors, properties, ledger workflows
         run: ./gradlew -p core test --stacktrace
 
@@ -119,6 +122,12 @@ jobs:
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v5
+
+      - name: Maven Central mirror (runners get HTTP 429 from repo.maven.apache.org)
+        run: mkdir -p ~/.gradle/init.d && cp tools/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+
+      - name: Build the debug and test APKs before the emulator starts
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace || (sleep 60 && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace)
 
       - name: Enable KVM
         run: |
@@ -215,6 +224,12 @@ jobs:
           java-version: '21'
 
       - uses: gradle/actions/setup-gradle@v5
+
+      - name: Maven Central mirror (runners get HTTP 429 from repo.maven.apache.org)
+        run: mkdir -p ~/.gradle/init.d && cp tools/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+
+      - name: Build the debug and test APKs before the emulator starts
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace || (sleep 60 && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace)
 
       - name: Enable KVM
         run: |

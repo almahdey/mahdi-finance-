@@ -89,6 +89,8 @@ private fun backupError(t: Throwable): String = stringResource(
 fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
     val svc = vm.backup
     val ctx = LocalContext.current
+    val restoredText = stringResource(R.string.bk_restore_done)
+    val savedText = stringResource(R.string.bk_passphrase_saved)
     val scope = rememberCoroutineScope()
     val hide by vm.prefs.hideBalances.collectAsState()
     var refresh by remember { mutableIntStateOf(0) }
@@ -166,7 +168,6 @@ fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
                     svc.discard()
                     staged = null
                 }) {
-                    val restoredText = ctx.getString(R.string.bk_restore_done)
                     launchTask(R.string.bk_working_restore) {
                         // The swap reopens the database and rebuilds this screen; finish regardless.
                         withContext(NonCancellable) {
@@ -242,7 +243,7 @@ fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
             launchTask(R.string.bk_working_passphrase) {
                 svc.setPassphrase(pass, confirm, generated)
                 setup = false
-                done = ctx.getString(R.string.bk_passphrase_saved)
+                done = savedText
             }
         }
     }
