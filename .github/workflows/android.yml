@@ -160,7 +160,7 @@ jobs:
                       bad = c.find("failure") if c.find("failure") is not None else c.find("error")
                       print(("FAIL " if bad is not None else "pass ") + c.get("classname", "").split(".")[-1] + "." + c.get("name", ""))
                       if bad is not None:
-                          print("\n".join((bad.text or bad.get("message", "")).splitlines()[:25]))
+                          print("\n".join((bad.text or bad.get("message", "")).splitlines()[:80]))
           print(f"device tests: {t} run, {f} failed, {e} errors")
           import os, sys
           if os.path.exists("device-crash.txt") and os.path.getsize("device-crash.txt"):

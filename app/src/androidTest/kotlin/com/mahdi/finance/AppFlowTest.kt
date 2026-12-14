@@ -1,9 +1,14 @@
 package com.mahdi.finance
 
+import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
@@ -32,6 +37,22 @@ class AppFlowTest {
 
     private fun enterPin(d: String) = repeat(6) { rule.onNodeWithText(d).performClick() }
 
+    /** Taps [item] until [expect] shows (a tap during a screen transition can be lost). */
+    private fun open(item: String, expect: String) {
+        repeat(3) { attempt ->
+            rule.waitForIdle()
+            rule.onAllNodesWithText(item).onFirst().performClick()
+            try {
+                waitFor(expect, 15_000)
+                return
+            } catch (e: ComposeTimeoutException) {
+                if (attempt == 2) {
+                    throw AssertionError("'$expect' not shown after tapping '$item'. Screen:\n" + rule.onRoot(useUnmergedTree = true).printToString(), e)
+                }
+            }
+        }
+    }
+
     @After
     fun lock() {
         rule.runOnUiThread { app().session.lock() }
@@ -50,11 +71,8 @@ class AppFlowTest {
         waitFor("Net worth")
         assertEquals(LockState.UNLOCKED, app().session.state.value)
 
-        rule.onNodeWithText("More").performClick()
-        waitFor("Money", 10_000) // a group title that only the More screen shows
-        rule.waitForIdle()
-        rule.onNodeWithText("Accounts").performClick()
-        waitFor("Cash on Hand — IQD", 10_000)
+        open("More", "Money") // a group title that only the More screen shows
+        open("Accounts", "Cash on Hand — IQD")
         rule.waitForIdle()
         rule.runOnUiThread { rule.activity.onBackPressedDispatcher.onBackPressed() }
 
