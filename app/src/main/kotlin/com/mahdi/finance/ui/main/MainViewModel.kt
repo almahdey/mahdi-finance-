@@ -112,7 +112,8 @@ data class LedgerUi(
 class MainViewModel(private val session: SessionManager, val prefs: Prefs) : ViewModel() {
     val db: MahdiDatabase = session.requireDb()
     val service: LedgerService = session.ledger()
-    private val book = CurrencyUnit.of(prefs.book)
+    // The database is the source of truth; the preference only covers the moment before seeding.
+    private val book = CurrencyUnit.of(session.bookCode ?: prefs.book).also { if (prefs.book != it.code) prefs.book = it.code }
 
     /**
      * Locking closes the database immediately, possibly under a running query. Data flows then

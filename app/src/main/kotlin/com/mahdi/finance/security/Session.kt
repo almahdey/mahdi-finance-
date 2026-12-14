@@ -49,18 +49,37 @@ class SessionManager @Inject constructor(@ApplicationContext private val context
     /** The database as it was before the last restore, kept (encrypted) for "Undo restore". */
     val preRestoreFile: File get() = File(liveFile.parentFile, "pre_restore.db")
 
+    /** Where [undoRestore] parks the pre-restore database while it swaps it back in. */
+    private val undoTmpFile: File get() = File(liveFile.parentFile, "undo_restore.db")
+
+    /** The book currency stored in the open database. The UI takes it from here, not from preferences. */
+    @Volatile var bookCode: String? = null
+        private set
+
+    /**
+     * Fault injection for tests (TBK-22): called at each step of a swap. A throw here leaves the
+     * files exactly as a process death at that step would. Never set in the app.
+     */
+    @Volatile var faultHook: ((String) -> Unit)? = null
+
     /**
      * A crash between the two renames of [swapDatabase] leaves no live file; the previous
-     * database is then complete in [preRestoreFile] and is put back.
+     * database is then complete in [preRestoreFile] and is put back. An undo interrupted before
+     * its swap finished leaves the snapshot under its temporary name; it becomes the snapshot again.
      */
     private fun recoverInterruptedSwap() {
         if (!liveFile.exists() && preRestoreFile.exists()) preRestoreFile.renameTo(liveFile)
+        if (undoTmpFile.exists() && !preRestoreFile.exists()) undoTmpFile.renameTo(preRestoreFile)
     }
 
     @Synchronized
     fun open(dek: ByteArray) {
         recoverInterruptedSwap()
         val opened = MahdiDatabase.open(context, dek.copyOf())
+        bookCode = runCatching {
+            opened.openHelper.writableDatabase.query("SELECT value FROM meta WHERE key = 'book_currency'")
+                .use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull()
         db = opened
         service = LedgerService(opened)
         dekForRewrap?.fill(0)
@@ -91,14 +110,17 @@ class SessionManager @Inject constructor(@ApplicationContext private val context
             service = null
             db?.close()
             db = null
+            faultHook?.invoke("closed")
             File(liveFile.path + "-journal").delete()
             preRestoreFile.delete()
             check(liveFile.renameTo(preRestoreFile)) { "could not move the current database aside" }
+            faultHook?.invoke("moved_aside")
             if (!staged.renameTo(liveFile)) {
                 preRestoreFile.renameTo(liveFile)
                 open(dek.copyOf())
                 throw IllegalStateException("could not move the restored database into place")
             }
+            faultHook?.invoke("moved_in")
             try {
                 open(dek.copyOf())
             } catch (t: Throwable) {
@@ -116,9 +138,10 @@ class SessionManager @Inject constructor(@ApplicationContext private val context
     @Synchronized
     fun undoRestore() {
         check(preRestoreFile.exists())
-        val tmp = File(liveFile.parentFile, "undo_restore.db")
+        val tmp = undoTmpFile
         tmp.delete()
         check(preRestoreFile.renameTo(tmp))
+        faultHook?.invoke("undo_moved")
         swapDatabase(tmp)
         preRestoreFile.delete()
     }
@@ -130,6 +153,7 @@ class SessionManager @Inject constructor(@ApplicationContext private val context
         service = null
         db?.close()
         db = null
+        bookCode = null
         dekForRewrap?.fill(0)
         dekForRewrap = null
     }
