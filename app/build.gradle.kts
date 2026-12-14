@@ -27,10 +27,12 @@ android {
     val keystorePath = System.getenv("MAHDI_KEYSTORE_PATH")
     signingConfigs {
         if (keystorePath != null) {
+            // Deterministic key derived in CI from the MAHDI_SIGNING_SEED secret (tools/signing).
             create("stable") {
                 storeFile = file(keystorePath)
+                storeType = "pkcs12"
                 storePassword = System.getenv("MAHDI_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("MAHDI_KEY_ALIAS")
+                keyAlias = "mahdi"
                 keyPassword = System.getenv("MAHDI_KEYSTORE_PASSWORD")
                 enableV2Signing = true
                 enableV3Signing = true

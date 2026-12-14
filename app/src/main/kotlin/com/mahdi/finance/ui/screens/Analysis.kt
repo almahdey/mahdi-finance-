@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -63,10 +64,11 @@ import java.util.Locale
 
 @Composable
 private fun MonthSwitcher(month: YearMonth, onChange: (YearMonth) -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onChange(month.minusMonths(1)) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, null) }
         Text(
-            month.month.getDisplayName(TextStyle.FULL, Locale.getDefault()) + " " + Fmt.digits(month.year.toString()),
+            month.month.getDisplayName(TextStyle.FULL, locale) + " " + Fmt.digits(month.year.toString()),
             Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleMedium,
         )
         IconButton(onClick = { onChange(month.plusMonths(1)) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) }
@@ -222,10 +224,11 @@ fun CalendarScreen(vm: MainViewModel, nav: NavHostController) {
         }
     }
 
-    val first = WeekFields.of(Locale.getDefault()).firstDayOfWeek
+    val locale = LocalConfiguration.current.locales[0]
+    val first = WeekFields.of(locale).firstDayOfWeek
     val lead = ((month.atDay(1).dayOfWeek.value - first.value) + 7) % 7
     val cells: List<LocalDate?> = List(lead) { null } + (1..month.lengthOfMonth()).map { month.atDay(it) }
-    val weekdays = (0..6).map { DayOfWeek.of(((first.value - 1 + it) % 7) + 1).getDisplayName(TextStyle.NARROW, Locale.getDefault()) }
+    val weekdays = (0..6).map { DayOfWeek.of(((first.value - 1 + it) % 7) + 1).getDisplayName(TextStyle.NARROW, locale) }
 
     LazyColumn(Modifier.fillMaxSize().statusBarsPadding().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { Text(stringResource(R.string.tab_calendar), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 12.dp)) }

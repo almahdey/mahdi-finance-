@@ -35,24 +35,25 @@ jobs:
       - name: Core engines — golden vectors, properties, ledger workflows
         run: ./gradlew -p core test --stacktrace
 
-      # Optional stable signing key. Without these secrets every CI run is signed with a fresh
-      # debug key, so a new APK cannot be installed over an older one without uninstalling.
-      - name: Signing key (only if repository secrets exist)
+      # Stable signing: one secret (MAHDI_SIGNING_SEED) deterministically yields the same key and
+      # certificate on every run, so new APKs install as updates. Without it, each run is signed
+      # with a fresh debug key and installing a newer APK requires uninstalling (data loss).
+      - name: Signing key (only if the MAHDI_SIGNING_SEED secret exists)
         env:
-          KS: ${{ secrets.MAHDI_KEYSTORE_B64 }}
+          MAHDI_SIGNING_SEED: ${{ secrets.MAHDI_SIGNING_SEED }}
         run: |
-          if [ -n "$KS" ]; then
-            echo "$KS" | base64 -d > "$RUNNER_TEMP/mahdi.jks"
-            echo "MAHDI_KEYSTORE_PATH=$RUNNER_TEMP/mahdi.jks" >> "$GITHUB_ENV"
-            echo "stable signing key: yes"
+          if [ -n "$MAHDI_SIGNING_SEED" ]; then
+            python3 -c "import cryptography" 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages "cryptography>=42"
+            PW=$(openssl rand -hex 24)
+            echo "::add-mask::$PW"
+            python3 tools/signing/derive_keystore.py "$RUNNER_TEMP/mahdi.p12" "$PW"
+            echo "MAHDI_KEYSTORE_PATH=$RUNNER_TEMP/mahdi.p12" >> "$GITHUB_ENV"
+            echo "MAHDI_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
           else
             echo "stable signing key: no (per-run debug key)"
           fi
 
       - name: App — unit tests, debug APK, lint
-        env:
-          MAHDI_KEYSTORE_PASSWORD: ${{ secrets.MAHDI_KEYSTORE_PASSWORD }}
-          MAHDI_KEY_ALIAS: ${{ secrets.MAHDI_KEY_ALIAS }}
         run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:lintDebug --stacktrace
 
       - name: Test and lint summary
@@ -132,6 +133,22 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: ./gradlew :app:connectedDebugAndroidTest --stacktrace
 
+      - name: Device test summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = 0
+          for p in glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+              r = ET.parse(p).getroot()
+              for s in ([r] if r.tag == "testsuite" else r.findall("testsuite")):
+                  t += int(s.get("tests", 0)); f += int(s.get("failures", 0)); e += int(s.get("errors", 0))
+                  for c in s.findall("testcase"):
+                      bad = c.find("failure") is not None or c.find("error") is not None
+                      print(("FAIL " if bad else "pass ") + c.get("classname", "").split(".")[-1] + "." + c.get("name", ""))
+          print(f"device tests: {t} run, {f} failed, {e} errors")
+          PY
+
       - name: Upload device test reports
         if: always()
         uses: actions/upload-artifact@v5
@@ -142,3 +159,37 @@ jobs:
             app/build/outputs/androidTest-results/
           if-no-files-found: ignore
           retention-days: 14
+
+  preview-release:
+    # Rolling pre-release per branch so the APK can be downloaded directly on the phone.
+    # Published only when the build and the on-device tests both pass.
+    if: github.event_name == 'push'
+    needs: [ build, device-tests ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: mahdi-finance-${{ github.run_number }}-debug
+          path: apk
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="preview-${GITHUB_REF_NAME//\//-}"
+          cp apk/*.apk "apk/mahdi-finance-${GITHUB_RUN_NUMBER}.apk"
+          rm -f apk/app-debug.apk
+          (cd apk && sha256sum mahdi-finance-*.apk > SHA256SUMS.txt)
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
+          {
+            echo "Automated pre-release from \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER})."
+            echo
+            echo "Install: open this page on the phone, download the APK, allow installs from this source, open it."
+            echo
+            echo '```'; cat apk/SHA256SUMS.txt; echo '```'
+          } > notes.md
+          gh release create "$TAG" apk/mahdi-finance-*.apk apk/SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" \
+            --title "MAHDI FINANCE V1.0 preview · build ${GITHUB_RUN_NUMBER}" --notes-file notes.md
