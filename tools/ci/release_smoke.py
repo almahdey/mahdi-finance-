@@ -68,6 +68,10 @@ def find(text, exact=True):
     return None
 
 
+def visible_texts():
+    return [t for t in ((n.get("text") or n.get("content-desc") or "").strip() for n in nodes()) if t]
+
+
 def wait(text, timeout, exact=True):
     end = time.time() + timeout
     while time.time() < end:
@@ -77,7 +81,23 @@ def wait(text, timeout, exact=True):
         if crash_log():
             fail(f"crash while waiting for '{text}'")
         time.sleep(2)
-    fail(f"'{text}' did not appear within {timeout}s")
+    fail(f"'{text}' did not appear within {timeout}s; on screen: {visible_texts()[:40]}")
+
+
+def screen():
+    m = re.search(r"(\d+)x(\d+)\s*$", adb("shell", "wm", "size").strip())
+    return (int(m.group(1)), int(m.group(2))) if m else (1080, 1920)
+
+
+def scroll_until(text, tries=8):
+    w, h = screen()
+    for _ in range(tries):
+        n = find(text)
+        if n is not None:
+            return n
+        adb("shell", "input", "swipe", str(w // 2), str(h * 3 // 4), str(w // 2), str(h // 4), "400")
+        time.sleep(1.2)
+    return wait(text, 10)
 
 
 def tap(n):
@@ -127,12 +147,7 @@ def main():
 
     tap(wait("More", 30))
     wait("Money", 30)
-    for _ in range(4):
-        if find("Backup & restore") is not None:
-            break
-        adb("shell", "input", "swipe", "500", "1600", "500", "600", "300")
-        time.sleep(1)
-    tap(wait("Backup & restore", 30))
+    tap(scroll_until("Backup & restore"))
     tap(wait("Set up passphrase", 30))
     wait("Generated (recommended)", 30)
     words = []
