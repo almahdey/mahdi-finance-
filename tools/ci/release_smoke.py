@@ -98,6 +98,23 @@ def main():
     adb("logcat", "-c", check=False)
     adb("logcat", "-b", "crash", "-c", check=False)
     adb("install", "-r", apk, timeout=300)
+    pkg = adb("shell", "dumpsys", "package", PKG)
+    perms, inside, indent = [], False, 0
+    for line in pkg.splitlines():
+        if line.strip() == "requested permissions:":
+            inside, indent = True, len(line) - len(line.lstrip())
+            continue
+        if inside:
+            if line.strip() and len(line) - len(line.lstrip()) > indent:
+                perms.append(line.strip().split(":")[0])
+            else:
+                break
+    if any(p.endswith((".INTERNET", ".ACCESS_NETWORK_STATE")) for p in perms):
+        fail(f"network permission requested: {perms}")
+    flags = " ".join(re.findall(r"(?:pkgFlags|flags)=\[([^\]]*)\]", pkg))
+    if "ALLOW_BACKUP" in flags:
+        fail("android:allowBackup is enabled")
+    print(f"step: installed; permissions {perms}; no ALLOW_BACKUP")
     adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity")
     print("step: launched")
 
@@ -111,11 +128,11 @@ def main():
     tap(wait("More", 30))
     wait("Money", 30)
     for _ in range(4):
-        if find("Backup") is not None:
+        if find("Backup & restore") is not None:
             break
         adb("shell", "input", "swipe", "500", "1600", "500", "600", "300")
         time.sleep(1)
-    tap(wait("Backup", 30))
+    tap(wait("Backup & restore", 30))
     tap(wait("Set up passphrase", 30))
     wait("Generated (recommended)", 30)
     words = []

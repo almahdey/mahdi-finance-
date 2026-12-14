@@ -142,6 +142,7 @@ jobs:
             adb logcat -c
             ./gradlew :app:connectedDebugAndroidTest --stacktrace || touch device-gradle-failed
             adb logcat -d -b crash > device-crash.txt || true
+            adb logcat -d -s System.out:I > device-stdout.txt || true
             ./gradlew :app:assembleRelease --stacktrace
             python3 tools/ci/release_smoke.py app/build/outputs/apk/release/app-release.apk 2>&1 | tee release-smoke.txt
 
@@ -164,6 +165,9 @@ jobs:
           import os, sys
           if os.path.exists("device-crash.txt") and os.path.getsize("device-crash.txt"):
               print("--- crash buffer ---"); print(open("device-crash.txt").read()[:6000])
+          if os.path.exists("device-stdout.txt"):
+              for line in open("device-stdout.txt", errors="replace"):
+                  if "BACKUP_KDF_MS" in line: print(line.strip())
           smoke = open("release-smoke.txt").read() if os.path.exists("release-smoke.txt") else ""
           print(smoke[-3000:] if smoke else "release smoke: not run")
           ok = t > 0 and f == 0 and e == 0 and not os.path.exists("device-gradle-failed") and "RELEASE SMOKE: PASS" in smoke

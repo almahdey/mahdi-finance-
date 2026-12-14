@@ -216,7 +216,10 @@ class BackupService(
             // Re-encrypt into staging under this device's DEK.
             MahdiDatabase.loadNative()
             val payloadKey = MahdiDatabase.rawKeyLiteral(manifest.payloadDbKey.let(::unhex))
-            val src = SQLiteDatabase.openDatabase(payload.absolutePath, payloadKey, null, SQLiteDatabase.OPEN_READWRITE, null, null)
+            // CREATE: ATTACH opens with the main connection's flags and must create staged.db.
+            val src = SQLiteDatabase.openDatabase(
+                payload.absolutePath, payloadKey, null, SQLiteDatabase.OPEN_READWRITE or SQLiteDatabase.CREATE_IF_NECESSARY, null, null,
+            )
             try {
                 val dekText = session.withDek { MahdiDatabase.rawKeyText(it) }
                 src.execSQL("ATTACH DATABASE ? AS staged KEY ?", arrayOf<Any?>(staged.absolutePath, dekText))

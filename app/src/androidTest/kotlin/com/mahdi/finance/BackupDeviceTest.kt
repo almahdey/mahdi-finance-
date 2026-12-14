@@ -88,7 +88,7 @@ class BackupDeviceTest {
     }
 
     @Test
-    fun exportRestoreUndoWithProductionKdf() = runBlocking {
+    fun exportRestoreUndoWithProductionKdf() = runBlocking<Unit> {
         session.open(dek())
         session.ledger().seed("IQD")
         val (cash, food) = book()
@@ -124,7 +124,7 @@ class BackupDeviceTest {
     }
 
     @Test
-    fun restoreOnFreshInstallWithNewKey() = runBlocking {
+    fun restoreOnFreshInstallWithNewKey() = runBlocking<Unit> {
         session.open(dek())
         session.ledger().seed("IQD")
         val (cash, food) = book()
@@ -154,7 +154,7 @@ class BackupDeviceTest {
     }
 
     @Test
-    fun wrongPassphraseAndTamperingChangeNothing() = runBlocking {
+    fun wrongPassphraseAndTamperingChangeNothing() = runBlocking<Unit> {
         session.open(dek())
         session.ledger().seed("IQD")
         book()

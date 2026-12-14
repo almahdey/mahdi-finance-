@@ -42,10 +42,10 @@ abstract class MahdiDatabase : RoomDatabase() {
             }
         }
 
-        fun open(context: Context, dek: ByteArray): MahdiDatabase {
+        fun open(context: Context, dek: ByteArray, name: String = NAME): MahdiDatabase {
             loadNative()
             val key = rawKeyLiteral(dek)
-            val db = Room.databaseBuilder(context.applicationContext, MahdiDatabase::class.java, NAME)
+            val db = Room.databaseBuilder(context.applicationContext, MahdiDatabase::class.java, name)
                 .openHelperFactory(SupportOpenHelperFactory(key))
                 .addCallback(LedgerTriggers)
                 // Single connection: SQLCipher needs the key for every pooled connection, and the
