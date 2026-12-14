@@ -109,9 +109,14 @@ class FormFlowTest {
         val expenseName = runBlocking {
             db.accounts().allNow().first { it.type == "EXPENSE" && !it.isPlaceholder && !it.archived && it.code !in setOf("5910", "5930", "5940", "5950") }.nameEn
         }
-        val bank = "Form Test Bank"
-        runBlocking {
-            if (db.accounts().allNow().none { it.nameEn == bank }) app().session.ledger().createAccount(Template.BANK, bank, "IQD", 0, null)
+        // A user account is named "<template> — <label>"; take the stored name as the UI shows it.
+        val bank = runBlocking {
+            val label = "Form Test Bank"
+            val existing = db.accounts().allNow().firstOrNull { it.nameEn.endsWith(" — $label") }
+            existing?.nameEn ?: run {
+                val id = app().session.ledger().createAccount(Template.BANK, label, "IQD", 0, null)
+                db.accounts().allNow().first { it.id == id }.nameEn
+            }
         }
 
         val cash0 = balance(cash)
