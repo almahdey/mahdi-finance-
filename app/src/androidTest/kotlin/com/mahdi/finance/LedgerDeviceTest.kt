@@ -6,11 +6,13 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mahdi.finance.data.AdvanceForm
 import com.mahdi.finance.data.ExpenseForm
+import com.mahdi.finance.data.InvestIncomeForm
 import com.mahdi.finance.data.LedgerService
 import com.mahdi.finance.data.OpeningForm
 import com.mahdi.finance.data.WagePaymentForm
 import com.mahdi.finance.data.WorkForm
 import com.mahdi.finance.data.db.MahdiDatabase
+import com.mahdi.finance.ledger.ChartOfAccounts
 import com.mahdi.finance.ledger.ChartOfAccounts.Template
 import com.mahdi.finance.ledger.LedgerException
 import kotlinx.coroutines.flow.first
@@ -154,6 +156,23 @@ class LedgerDeviceTest {
             assertEquals("OVER_ALLOCATED", e.code.name)
         }
         assertEquals(100_000L, bal(cash)) // allocations never post journal entries
+    }
+
+    @Test
+    fun investmentIncomePostsOnlyToDividendsOrInterest() = runBlocking {
+        val cash = cash()
+        svc.create(InvestIncomeForm(ChartOfAccounts.DIVIDENDS, cash, 40_000, null, day))
+        svc.create(InvestIncomeForm(ChartOfAccounts.INTEREST_INCOME, cash, 2_500, null, day))
+        assertEquals(42_500L, bal(cash))
+        val byCode = db.accounts().allNow().associateBy { it.code }
+        assertEquals(40_000L, kotlin.math.abs(bal(byCode.getValue(ChartOfAccounts.DIVIDENDS).id)))
+        assertEquals(2_500L, kotlin.math.abs(bal(byCode.getValue(ChartOfAccounts.INTEREST_INCOME).id)))
+        try {
+            svc.create(InvestIncomeForm("4200", cash, 1_000, null, day))
+            fail("investment income must not post to an arbitrary income account")
+        } catch (_: LedgerException) {
+        }
+        assertEquals(42_500L, bal(cash))
     }
 
     @Test

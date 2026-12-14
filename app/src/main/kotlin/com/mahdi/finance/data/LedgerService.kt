@@ -384,6 +384,9 @@ class LedgerService(private val db: MahdiDatabase, private val clock: () -> Long
                 }
             }
             is InvestIncomeForm -> {
+                if (form.incomeCode != ChartOfAccounts.DIVIDENDS && form.incomeCode != ChartOfAccounts.INTEREST_INCOME) {
+                    throw LedgerException(LedgerError.KIND_NOT_ALLOWED)
+                }
                 val inc = ctx.accountByCode(form.incomeCode)
                 Built(
                     w.investIncome(acc(form.depositAccountId), inc, form.amountMinor, rate(form.rate), date, desc),

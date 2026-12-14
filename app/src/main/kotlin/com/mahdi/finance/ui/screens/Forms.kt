@@ -32,6 +32,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavHostController
 import com.mahdi.finance.R
+import com.mahdi.finance.ledger.ChartOfAccounts
 import com.mahdi.finance.data.AdvanceForm
 import com.mahdi.finance.data.AdvanceRepayForm
 import com.mahdi.finance.data.DebtForm
@@ -39,6 +40,7 @@ import com.mahdi.finance.data.ExchangeForm
 import com.mahdi.finance.data.ExpenseForm
 import com.mahdi.finance.data.IncomeForm
 import com.mahdi.finance.data.InvestForm
+import com.mahdi.finance.data.InvestIncomeForm
 import com.mahdi.finance.data.OpeningForm
 import com.mahdi.finance.data.TransferForm
 import com.mahdi.finance.data.TxnForm
@@ -120,6 +122,7 @@ fun TxnFormScreen(vm: MainViewModel, nav: NavHostController, type: TxnType, txnI
                 }
             }
             if (type == TxnType.DEBT && extra.isNotEmpty() && extra.toLongOrNull() == null) s.action = extra
+            if (type == TxnType.INVEST_INCOME && txnId == null) s.action = ChartOfAccounts.DIVIDENDS
         }
     }
 
@@ -274,7 +277,15 @@ fun TxnFormScreen(vm: MainViewModel, nav: NavHostController, type: TxnType, txnI
                     RateField(ui, unitOf(s.account), s)
                     if (assets.isEmpty()) TextButton(onClick = { nav.navigate("investments") }) { Text(stringResource(R.string.add_holding)) }
                 }
-                TxnType.INVEST_INCOME -> Unit
+                TxnType.INVEST_INCOME -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FilterChip(selected = s.action == ChartOfAccounts.DIVIDENDS, onClick = { s.action = ChartOfAccounts.DIVIDENDS }, label = { Text(stringResource(R.string.dividend)) })
+                        FilterChip(selected = s.action == ChartOfAccounts.INTEREST_INCOME, onClick = { s.action = ChartOfAccounts.INTEREST_INCOME }, label = { Text(stringResource(R.string.interest)) })
+                    }
+                    AccountPicker(stringResource(R.string.received_into), ui, ui.cashLike, s.account, { s.account = it })
+                    AmountField(stringResource(R.string.amount), s.amount, { s.amount = it }, unitOf(s.account))
+                    RateField(ui, unitOf(s.account), s)
+                }
             }
             DateField(stringResource(R.string.date), s.date) { s.date = it }
             TextInput(stringResource(R.string.note_optional), s.note, { s.note = it })
@@ -384,6 +395,7 @@ private fun load(s: FormState, f: TxnForm, ui: LedgerUi) {
         is AdvanceForm -> { s.counterparty = f.counterpartyId; s.account = f.depositAccountId; s.amount = ed(f.amountMinor, f.depositAccountId); s.method = f.settlementMethod; s.dueDate = f.expectedSettlementDate.orEmpty(); s.rate = f.rate.orEmpty() }
         is AdvanceRepayForm -> { s.counterparty = f.counterpartyId; s.account = f.payFromAccountId; s.amount = ed(f.amountMinor, f.payFromAccountId); s.rate = f.rate.orEmpty() }
         is DebtForm -> { s.action = f.action; s.counterparty = f.counterpartyId; s.account = f.cashAccountId; s.amount = ed(f.principalMinor, f.cashAccountId); s.amount2 = if (f.interestMinor > 0) ed(f.interestMinor, f.cashAccountId) else ""; s.dueDate = f.dueDate.orEmpty(); s.rate = f.rate.orEmpty() }
+        is InvestIncomeForm -> { s.action = f.incomeCode; s.account = f.depositAccountId; s.amount = ed(f.amountMinor, f.depositAccountId); s.rate = f.rate.orEmpty() }
         is InvestForm -> { s.action = f.action; s.asset = f.assetId; s.account = f.cashAccountId; s.quantity = f.quantity; s.amount = ed(f.cashMinor, f.cashAccountId); s.rate = f.rate.orEmpty() }
         else -> Unit
     }
@@ -422,7 +434,7 @@ private fun buildForm(type: TxnType, s: FormState, ui: LedgerUi, assetCcy: Strin
             opt(s.amount2, s.account) ?: return null, unit(s.account).code, rate, s.dueDate.takeIf { it.length == 10 }, s.date, note,
         )
         TxnType.INVEST -> InvestForm(s.action.takeIf { it == "SELL" } ?: "BUY", s.asset ?: return null, s.account ?: return null, s.quantity.trim().ifEmpty { return null }, amt(s.amount, s.account) ?: return null, rate, s.date, note).also { if (assetCcy != null && unit(s.account).code != assetCcy) return null }
-        TxnType.INVEST_INCOME -> null
+        TxnType.INVEST_INCOME -> InvestIncomeForm(s.action.takeIf { it == ChartOfAccounts.INTEREST_INCOME } ?: ChartOfAccounts.DIVIDENDS, s.account ?: return null, amt(s.amount, s.account) ?: return null, rate, s.date, note)
     }
 }
 

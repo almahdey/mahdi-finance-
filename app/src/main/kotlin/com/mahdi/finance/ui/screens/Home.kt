@@ -208,7 +208,8 @@ fun typeLabel(type: String): String = stringResource(
         TxnType.ADVANCE.name -> R.string.qa_advance
         TxnType.ADVANCE_REPAY.name -> R.string.qa_advance_repay
         TxnType.DEBT.name -> R.string.qa_debt
-        TxnType.INVEST.name, TxnType.INVEST_INCOME.name -> R.string.qa_invest
+        TxnType.INVEST.name -> R.string.qa_invest
+        TxnType.INVEST_INCOME.name -> R.string.qa_invest_income
         else -> R.string.qa_opening
     },
 )

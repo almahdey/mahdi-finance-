@@ -76,6 +76,7 @@
     <string name="delete_confirm">سيُرحّل قيد عكسي مطابق. يبقى الأصل في السجل ويمكن استعادته.</string>
     <string name="deleted_state">محذوف (معكوس)</string>
     <string name="display">العرض</string>
+    <string name="dividend">أرباح موزعة</string>
     <string name="due_date">تاريخ الاستحقاق</string>
     <string name="due_short">استحقاق</string>
     <string name="earned_unpaid">مكتسب غير مدفوع</string>
@@ -131,6 +132,7 @@
     <string name="inactive">غير مفعّلة</string>
     <string name="income">الدخل</string>
     <string name="income_by_source">الدخل حسب المصدر</string>
+    <string name="interest">فوائد</string>
     <string name="interest_optional">الفائدة (اختياري)</string>
     <string name="investments">الاستثمارات</string>
     <string name="journal_entries">القيود اليومية</string>
@@ -207,6 +209,7 @@
     <string name="qa_expense">مصروف</string>
     <string name="qa_income">دخل</string>
     <string name="qa_invest">استثمار</string>
+    <string name="qa_invest_income">دخل استثمار</string>
     <string name="qa_opening">رصيد افتتاحي</string>
     <string name="qa_transfer">تحويل</string>
     <string name="qa_wage_payment">استلام أجور</string>

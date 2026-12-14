@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RequestQuote
+import androidx.compose.material.icons.filled.Savings
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.SwapHoriz
@@ -229,6 +230,7 @@ private fun QuickAddHub(nav: NavHostController, close: () -> Unit) {
         QuickItem(TxnType.ADVANCE, R.string.qa_advance, Icons.Filled.RequestQuote),
         QuickItem(TxnType.DEBT, R.string.qa_debt, Icons.Filled.Handshake),
         QuickItem(TxnType.INVEST, R.string.qa_invest, Icons.AutoMirrored.Filled.ShowChart),
+        QuickItem(TxnType.INVEST_INCOME, R.string.qa_invest_income, Icons.Filled.Savings),
         QuickItem(TxnType.OPENING, R.string.qa_opening, Icons.Filled.AccountBalanceWallet),
     )
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).navigationBarsPadding()) {
