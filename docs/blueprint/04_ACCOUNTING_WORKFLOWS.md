@@ -12,7 +12,7 @@ Notation: `Dr` = debit, `Cr` = credit; `[USD 126.00 @1,310 → 165,060]` = trans
 | INV-02 | Every single-currency entry also balances in its transaction currency. |
 | INV-03 | The trial balance at any date sums to zero. |
 | INV-04 | Assets − Liabilities = Equity(book) = Opening Balance Equity + Σ Income − Σ Expense. |
-| INV-05 | A TRANSFER entry contains no income/expense line other than an explicit fee line (5920). |
+| INV-05 | A TRANSFER or DIGITAL_TRANSFER entry contains no income/expense line on the moved amount/quantity. Allowed exceptions only: an explicit fee line (5920 fiat, 5925 network fee) and, when a fee is paid in a digital asset, the realized gain/loss (4331/5931) on the **fee quantity only** (W-24). *(Rev 1: widened for W-24.)* |
 | INV-06 | Each COMPLETED work session has exactly one net accrual (accrual minus reversals); PLANNED and CANCELLED sessions have none. |
 | INV-07 | Expected items (planned sessions, scheduled occurrences, forecasts) have no journal lines until confirmed. |
 | INV-08 | Allocations (goals and budgets) change no account balance. |
@@ -21,6 +21,7 @@ Notation: `Dr` = debit, `Cr` = credit; `[USD 126.00 @1,310 → 165,060]` = trans
 | INV-11 | Cash-flow net change = change in cash-class balances (book) + FX effect line. |
 | INV-12 | Net Worth (market) = Net Worth (book) + unrealized investment result + unrealized FX result. |
 | INV-ADV | An ADVANCE_RECEIPT changes Net Worth by exactly 0 and touches no income account. |
+| INV-13…15 | Edit/version invariants (see W-20). |
 
 ---
 
@@ -61,8 +62,8 @@ Session: Employer A, 8 h × 25,000/h = 200,000.
 | PLANNED | **None.** Appears only in the calendar and in Forecast Cash. (§2: "expected income without completed work must not create earned income or available cash") |
 | COMPLETED | One accrual entry (above). `work_session.accrual_entry_id` set. |
 | CANCELLED from PLANNED | None. |
-| CANCELLED after COMPLETED | Reversal of the accrual (W-20). Blocked if payments are linked, until the user reallocates them. |
-| Amount edited after COMPLETED | Reversal + new accrual. Linked settlements must be reallocated first. |
+| CANCELLED after COMPLETED | Handled as a delete (W-20). If payments are linked, the user answers one plain-language question about the paid amount (advance / bonus / refund). |
+| Amount edited after COMPLETED | Seamless edit (W-20): mirror + new accrual. Settlements are re-linked automatically. |
 
 ## W-05 Employer pays earned wages — §2 required
 
@@ -203,7 +204,7 @@ On 30 April the price is USD 16.00 and the rate 1,300. Market value = 5 × 16.00
 
 Unrealized result = 104,000 − 93,060 = **+10,940** (in USD terms: 80.00 − 70.50 = +9.50).
 
-This figure is computed by `:core:reporting` from `price_snapshot` + `fx_rate` and shown on its own line ("Unrealized"). It never goes through income, never mixes with W-10 realized gains or W-11 cash returns, and is never posted.
+This figure is computed by `:core:reporting` from `asset_price` + `fx_rate` and shown on its own line ("Unrealized"). It never goes through income, never mixes with W-10 realized gains or W-11 cash returns, and is never posted.
 
 The investment performance report therefore has three separate columns: **Cash returns | Realized | Unrealized**.
 
@@ -267,12 +268,52 @@ Recurring bills, expected salary dates, debt installments and advance repayments
 
 Example: "Reserve 500,000 from Bank A for Goal: Car" creates an `allocation` row. The Bank A balance stays 5,000,000 and Net Worth is unchanged (INV-08). Available Cash decreases by 500,000 and Allocated Funds increases by 500,000 (see `05_…`). Releasing the allocation sets `released_at`.
 
-## W-20 Corrections and reversals
+## W-20 Seamless edit and delete (engine side of D-06, revised 2026-12-14)
 
-- Posted entries are never edited (D-06).
-- **Void**: a REVERSAL entry dated on the original date, with mirror lines carrying the **same** `amount_minor` and `book_amount_minor`. It does **not** re-convert at today's rate (§3).
-- **Edit**: a void followed by a new entry. The UI presents this as "Edit"; the journal shows both entries linked through `reversal_of_id`.
-- **Reverse today** is offered when the user wants historical reports to stay as originally reported.
+The user experience is "Edit → change → Save" (`12_…` §4). Internally, posted journal entries remain immutable (TD-006, DB triggers), and everything below runs in **one database transaction**.
+
+### Data model
+
+- **`txn`** — the *logical transaction* the user sees: id, uuid, user-facing type, `current_version`, timestamps, `deleted_at`.
+- **`txn_version`** — one row per saved state:
+  - `form_snapshot_json`: the exact form fields the user entered. "Edit" re-opens the form from this, so the user never sees journal lines.
+  - `entry_id`: the journal entry produced from that snapshot.
+  - `reversal_entry_id`: the entry that cancelled it, if it was later edited or deleted.
+  - `reason`: CREATE / EDIT / DELETE / UNDO / CASCADE.
+  - `diff_json`: the human-readable field changes.
+- Every `journal_entry` carries `txn_id` and `is_system_correction` (1 for automatic reversals).
+
+### Edit algorithm
+
+1. Load `form_snapshot` of the current version → user edits → new snapshot.
+2. Build the new draft with the **same workflow template** as creation (W-01…W-26) → validate.
+3. Build the **exact mirror** of the current entry: same date as the original, same `amount_minor` and `book_amount_minor`. No re-conversion at today's rate (§3). Flag it `is_system_correction = 1`.
+4. Post the mirror, then the new entry.
+5. **Re-link dependants:**
+   - **Settlements:** re-pointed to the new receivable/advance lines when the amounts allow. If a paid amount now exceeds the new amount, the UI asks the single plain-language question in `12_…` §4.
+   - **Lots:** if the edited transaction touches an asset account, **replay** that `(asset, account)` from min(old date, new date). Every later disposal whose carrying value changes is reversed and re-posted automatically, with reason CASCADE. If a later disposal would exceed the available quantity, Save is blocked with a plain-language message.
+   - **Receivable FX differences** (W-15) and scheduled-occurrence links are recomputed or re-linked.
+6. Write the `txn_version` row, `audit_log` (old → new field values), and bump `data_generation`.
+7. Commit. On any failure the transaction rolls back and nothing changes.
+
+### Delete, undo and visibility
+
+- **Delete:** steps 3–6 without a new entry; `txn.deleted_at` is set. **Undo** (10 s) creates a new version from the previous snapshot. It does not delete anything; it is another append.
+- **Reports** sum all posted lines. An original plus its mirror nets to zero, so every report equals "current versions only". A property test asserts this (INV-13).
+- **Lists** show `txn` rows (current versions). Correction entries are hidden unless **Advanced view** is on, which shows the versions, the journal lines and the audit history.
+- **Date semantics:** the mirror is dated on the original date, so history is *corrected*, which is the natural meaning of "edit". "Reverse today" (leaving past reports unchanged) remains available only in Advanced view.
+
+Additional invariants:
+
+| ID | Invariant |
+|---|---|
+| INV-13 | For every report and every date, totals over all posted lines = totals over current `txn_version` entries only. |
+| INV-14 | Each `txn` has exactly one non-reversed entry (or none if deleted). |
+| INV-15 | After any edit with lot replay, INV-09 and INV-10 hold for every affected asset account. |
+
+## W-21 … W-26 Digital assets
+
+Buy, sell, swap, transfer with network fee, pay with crypto, and receive crypto as income or as payment of a receivable. These are specified with worked numbers in `13_CURRENCIES_AND_DIGITAL_ASSETS.md` §4. They use the same posting engine, lot engine and invariants (INV-01, INV-09, INV-10).
 
 ## Cash-flow statement — classification rules
 
@@ -284,7 +325,8 @@ Example: "Reserve 500,000 from Bank A for Goal: Car" creates an `allocation` row
 | Counter-account | Category |
 |---|---|
 | Income and expense (except 4330, 5930, 4400, 5940), RECEIVABLE_EMPLOYMENT, RECEIVABLE_OTHER, PAYABLE, CREDIT_CARD | Operating |
-| INVESTMENT, 4330, 5930, 4310, 4320, RECEIVABLE_LOAN, TERM_DEPOSIT, FIXED_ASSET, 5950 (when written off from a loan) | Investing |
+| INVESTMENT, DIGITAL_ASSET, 4330, 4331, 5930, 5931, 4310, 4320, RECEIVABLE_LOAN, TERM_DEPOSIT, FIXED_ASSET, 5950 (when written off from a loan) | Investing |
+| In-kind lines with no cash leg (4340 rewards, 5925 network fees paid in crypto, crypto↔crypto swaps) | Non-cash (disclosed) |
 | LOAN_PAYABLE, ADVANCE_LIABILITY | Financing |
 | 4400, 5940 | Effect of exchange-rate changes |
 | 3100 Opening Balance Equity | Not a flow (part of opening cash) |

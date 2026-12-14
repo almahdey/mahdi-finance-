@@ -11,7 +11,7 @@
 | P5 | Valuation (prices, FX revaluation) is computed, not posted. | §2 "unrealized distinct" | Valuation code lives in `:core:reporting`; it has no write access. |
 | P6 | Forecast is a separate type (`ForecastAmount`), not `Money`, so it cannot be rendered in an actual-cash slot. | §7 "never presented as actual" | Type system: UI cards for actual metrics accept `ActualMetric` only. |
 | P7 | The data at rest is ciphertext. The key exists in memory only while the app is unlocked. | §4 | Key hierarchy in `07_SECURITY_ARCHITECTURE.md`. |
-| P8 | Offline-first: no feature except Drive and optional AI needs the network. | §1 | No `INTERNET` usage outside `:core:drive` and `:core:ai` (lint rule). |
+| P8 | Offline-first: no feature except Drive, the optional price feed and optional AI needs the network. | §1 | No `INTERNET` usage outside `:core:drive`, `:core:prices` and `:core:ai` (lint rule). |
 | P9 | Never destroy local data on failure. | §5 | Staged restore, pre-restore snapshot, atomic swap (`08_…`). |
 
 ## 2. Layered view
@@ -72,12 +72,13 @@ flowchart TB
 | Module | Type | Responsibility | Testable in this container? |
 |---|---|---|---|
 | `:core:money` | JVM | `Money(amountMinor: Long, currency: CurrencyCode)`, `Currency(exponent)`, `DecimalRate`, conversion with explicit `RoundingMode.HALF_EVEN`, largest-remainder allocation | **Yes** |
-| `:core:ledger` | JVM | `JournalEntryDraft`, `PostingEngine.validate()`, workflow templates (W-01…W-20), lot matching FIFO/AVG, settlement matching, reversal builder | **Yes** |
+| `:core:ledger` | JVM | `JournalEntryDraft`, `PostingEngine.validate()`, workflow templates (W-01…W-26), lot matching FIFO/AVG incl. digital assets (BigInteger quantities), settlement matching, edit/version engine with lot replay (W-20) | **Yes** |
 | `:core:reporting` | JVM | Trial balance, balance sheet, income statement (accrual), cash-flow statement (direct method), net worth (book + market), available cash, allocations, forecast scenarios, deterministic insight rules | **Yes** |
 | `:core:backup-format` | JVM | `.mfbk` read/write, header/manifest, chunked AES-256-GCM, integrity checks (javax.crypto) | **Yes** |
 | `:core:data` | Android lib | Room entities and DAOs, SQLCipher open helper, triggers, migrations, repositories, `PostingService` (transaction boundary), `data_generation` counter | Needs Android SDK (CI) |
 | `:core:security` | Android lib | `KeyManager` (DEK, wrapping), `PinManager` (Argon2id), `BiometricUnlock` (CryptoObject), `LockManager` (auto-lock), `SecureWindow` (FLAG_SECURE) | CI + device |
 | `:core:drive` | Android lib | OAuth via `AuthorizationClient`, minimal Drive v3 REST client (list/create resumable/get/delete) on OkHttp | CI (MockWebServer) + device |
+| `:core:prices` (optional) | Android lib | Opt-in online price feed for held assets (D-14); off by default; writes `asset_price` only | CI (MockWebServer) |
 | `:core:backup` | Android lib | Backup/restore orchestration, outbox, WorkManager, SAF export/import, retention | CI + device |
 | `:core:designsystem` | Android lib | Dark-premium theme, typography (IBM Plex Sans Arabic + IBM Plex Sans, tabular figures), components, Vico chart wrappers, number/date/bidi formatting | CI (screenshot tests) |
 | `:core:ai` | Android lib, optional | Provider adapter, prompt builder from read-only snapshots, response → `Suggestion` parsing | CI |
@@ -85,28 +86,42 @@ flowchart TB
 
 > Feature screens start as packages inside `:app` (`feature.dashboard`, `feature.work`, …). They are split into Gradle modules only if build time or ownership needs it. This avoids paying for 15 modules up front.
 
-## 4. Technology stack
+## 4. Technology stack (revised 2026-12-14 for D-08)
 
-| Concern | Choice | Version status |
+**Platform levels (D-08, accepted conditionally):** `minSdk 36` (Android 16), `compileSdk 37` and `targetSdk 37` (Android 17 = API level 37, verified on developer.android.com). Reference device: the owner's Samsung Galaxy S25 Ultra on Android 17.
+
+| Concern | Choice | Version / verification status |
 |---|---|---|
-| Language | Kotlin (K2) | 2.5.0 latest on Maven Central (verified); pin at Phase 1 |
-| UI | Jetpack Compose + Material 3 (custom theme) | Compose BOM pinned at Phase 1 (Google Maven not reachable here) |
+| Build | Android Gradle Plugin **9.5.x** ("maximum API level that AGP 9.5 supports is API level 37" — verified; latest listed 9.5.3). AGP 9.5 requires **Gradle ≥ 9.6.0** and JDK 17+ (verified). The Gradle wrapper is downloaded from services.gradle.org. | AGP comes from Google Maven → CI only (blocked here) |
+| Language | Kotlin (K2) | 2.5.0 on Maven Central (verified); pin at P1 for AGP 9.5 compatibility |
+| UI | Jetpack Compose + Material 3 (custom Dark Premium theme, spring-based motion scheme) | Compose BOM pinned at P1 |
 | Architecture | UDF: immutable `UiState` + events, `ViewModel` + `StateFlow` | — |
 | DI | Hilt | 2.61 (verified) |
 | Async | Kotlin coroutines + Flow | 1.11.0 (verified) |
-| DB | Room + SQLCipher for Android (`net.zetetic:sqlcipher-android`) | 4.21.0 (verified) |
-| Non-sensitive prefs | DataStore (language, theme, digits) | Pin at Phase 1 |
+| DB | Room **2.8.5** (latest stable, verified) + SQLCipher for Android `net.zetetic:sqlcipher-android` **4.21.0** | Inspected the AAR (TEST_REPORT E-14): minSdk 23; native libs **16 KB-aligned** on all ABIs; Room integration through `net.zetetic.database.sqlcipher.SupportOpenHelperFactory` **or** `net.zetetic.database.sqlcipher.driver.SQLCipherDriver` (implements `androidx.sqlite.SQLiteDriver`, raw `byte[]` key). The app must call `System.loadLibrary("sqlcipher")`, because the library does not. A P3 spike picks the route; the open question is whether `openHelperFactory` is still supported in Room 2.8. |
+| Non-sensitive prefs | DataStore (language, theme, digits) | Pin at P1 |
 | Sensitive settings | Stored **inside** the encrypted DB (`setting` table) | — |
-| PIN KDF | Argon2id (`argon2kt`) | 1.6.0 (verified) |
-| Crypto | `javax.crypto` AES-256-GCM, HKDF-SHA256 (small in-house implementation, test vectors from RFC 5869) | Platform |
-| Keystore | Android Keystore direct (Jetpack security-crypto is deprecated — verified) | Platform |
-| Biometrics | `androidx.biometric` `BiometricPrompt` with `CryptoObject` | Pin at Phase 1 |
-| Background | WorkManager | Pin at Phase 1 |
+| PIN / password KDF | Argon2id via `argon2kt` **1.6.0** | Inspected the AAR (E-15): minSdk 21; native libs **16 KB-aligned** on all ABIs. Fallback: BouncyCastle `Argon2BytesGenerator` (pure Java, bcprov 1.87, verified present) |
+| Crypto | `javax.crypto` AES-256-GCM, HKDF-SHA256 (RFC 5869 test vectors) | Platform |
+| Keystore | Android Keystore direct (Jetpack security-crypto deprecated — verified). Android 17 key-count limit 50,000 per app (verified); we use fewer than 10 keys. | Platform |
+| Biometrics | `androidx.biometric` **1.4.0** (stable 2026-12-02, verified) `BiometricPrompt` + `CryptoObject`, BIOMETRIC_STRONG only | Chosen over the framework class for its OEM workarounds |
+| Background | WorkManager | Pin at P1 |
 | Drive | `play-services-auth` `AuthorizationClient` + OkHttp REST | OkHttp 5.5.1 (verified) |
+| Backup recovery (D-03, open) | Optional Google Block Store (`play-services-auth-blockstore`) | **Unverified** — docs unreachable here; spike required (`14_…`) |
 | Charts | Vico (Compose) | Stable version to pin (Maven shows pre-release 3.4.0-next.2) |
+| Performance | Baseline Profiles, Macrobenchmark, JankStats, R8 full mode | Budgets in `12_…` §6 |
 | Testing | JUnit 5, Kotest property testing, Robolectric, Compose UI tests, Roborazzi screenshots, MockWebServer, Room MigrationTestHelper | Versions verified on Maven Central where listed |
 | Static analysis | Android Lint, Detekt (with forbidden Float/Double rule), dependency-guard | — |
-| CI | GitHub Actions: build, test, emulator tests, signed release APK artifact | — |
+| CI | GitHub Actions: build, test, emulator tests (API 36 and 37 images), signed release APK artifact | — |
+
+**Android 17 target-SDK consequences built into the design** (verified on behavior-changes pages):
+
+- `FLAG_SECURE` is the supported way to block screen capture. `setContentCaptureEnabled(false)` no longer disables content capture. This matches `07_…` §3.
+- The resizability/orientation opt-out is gone at target 37, so layouts must be adaptive (`12_…` §3.5).
+- Certificate Transparency and ECH are on by default for TLS. Google APIs are compatible.
+- Native code loaded with `System.load()` must be read-only. We only use `System.loadLibrary` on APK-packaged libraries.
+- Do not reflect on `MessageQueue`, and do not modify static final fields (neither is planned).
+- RAM-based app memory limits apply to all apps. The Argon2id memory parameter stays ≤ 256 MiB, and only for rare backup-password operations.
 
 ## 5. Runtime structure
 

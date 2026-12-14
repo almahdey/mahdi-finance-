@@ -13,7 +13,7 @@ Goal: every requirement in `REQUIREMENTS_TRACEABILITY.md` has at least one autom
 | L5 Instrumented | AndroidX Test on emulator (GitHub Actions, KVM) | CI | SQLCipher encryption, Keystore, lock lifecycle, restore swap |
 | L6 UI | Compose UI tests + Roborazzi screenshots (EN-LTR, AR-RTL, font 1.0/1.3) | CI | Quick Add flows, dashboard, navigation, hide balances |
 | L7 Drive client | MockWebServer | CI | Upload/verify/list/delete, errors 401/403/5xx, resumable resume |
-| L8 Manual device | Scripted checklist with screenshots/video | Product owner's phone(s) | Biometric hardware, real Drive consent, install/upgrade, OEM behaviour |
+| L8 Manual device | Scripted checklist with screenshots/video | **Owner's Galaxy S25 Ultra, Android 17** (reference device) | Biometric hardware (fingerprint Class 3, face not), StrongBox, real Drive consent, Block Store spike, install/upgrade, performance budgets |
 | L9 Static | Detekt (Float/Double ban, logging ban), Lint (no `AVG/total` on money, no destructive migration), dependency-guard, Gradle dependency verification | Container + CI | Architectural rules |
 
 **Environment constraint (verified 2026-12-13):** this container has no Android SDK (blocked host `dl.google.com`) and no `/dev/kvm`. L1–L3 and L9-JVM run here; L4–L7 run in GitHub Actions; L8 needs the product owner's device.
@@ -43,9 +43,9 @@ Examples of required rejection tests:
 
 ### 2.2 Property-based invariants
 
-Generator: random sequences of 1–500 operations drawn from all Quick Add types, with random currencies (exponents 0/2/3), rates, dates, partial settlements, reversals and investment lots. After every sequence:
+Generator: random sequences of 1–500 operations drawn from all Quick Add types, with random currencies (exponents 0/2/3), rates, dates, partial settlements, reversals and investment lots. *(Rev 1)* Also: seamless edits and deletes of earlier transactions (D-06), digital-asset buys, sells, swaps and fee transfers (decimals 8/18). After every sequence:
 
-- INV-01…INV-12 hold, plus INV-ADV.
+- INV-01…INV-15 hold, plus INV-ADV.
 - Net worth change from any ADVANCE_RECEIPT = 0.
 - Σ (income − expense) over all time = Book NW − Opening Balance Equity.
 - Cash-flow net = Δ cash-class balances.
@@ -63,7 +63,27 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 | G-03 | Multi-currency household: IQD salary, USD savings, money-changer exchanges, a USD expense, rate changes → book vs market NW with unrealized FX. |
 | G-04 | Debts: borrow, installments with interest, lend, partial collection, write-off. |
 | G-05 | Available Cash example from doc 05 (= 900,000) and Forecast scenarios. |
-| G-06 | Corrections: void and edit of a paid work session with payment reallocation. |
+| G-06 | Seamless edit: edit and delete of a paid work session (automatic settlement re-linking, overpayment question), plus undo. Expected statements identical to "as if entered correctly the first time" (INV-13). |
+| G-07 | Digital assets (`13_…` §4): buy BTC, sell (gain 20,034), swap to ETH (gain 10,672), own-wallet transfer with network fee (fee gain 106.72), valuation of the W-21…W-24 holdings (BTC −34,482.72, ETH +11,000); then, asserted separately, ETH reward (income 1,965) and USDT receivable settlement (FX gain 5,000). |
+| G-08 | Edit cascade: edit the first BTC purchase price after the later sale and swap → realized gains of both re-computed automatically; INV-09/10/15 hold. |
+
+## 2.4 Seamless edit tests (D-06)
+
+| Test | Expectation |
+|---|---|
+| Edit every user field of every transaction type (amount, date, account, category, currency, rate, type change) | One `txn_version` added; mirror + new entry posted; INV-13/14 hold |
+| Delete + Undo | Net effect zero; history has 3 versions; reports equal the original |
+| Edit causing an impossible later disposal | Save blocked with a plain-language message; no DB change |
+| Crash injected between mirror and new entry | Transaction rolled back; no partial state |
+| Default UI | No Dr/Cr, codes or correction entries visible (UI test scans the semantics tree) |
+
+## 2.5 Digital-asset tests
+
+- Quantities at full precision: ETH 18 decimals, values above `Long` range (e.g. 10,000 ETH = 10²² wei) round-trip exactly; BTC rejects sub-satoshi input.
+- `Money` and `AssetQuantity` cannot be mixed (compile-time; verified by a negative-compilation test fixture).
+- Price lookup: current vs historical, staleness flags, carried-forward marking, cost fallback.
+- Available Cash excludes digital assets by default; an opted-in account is counted only with a non-stale price.
+- Property tests include digital-asset operations (buy/sell/swap/transfer-with-fee/receive) in the random sequences.
 
 ## 3. Precision tests
 
@@ -86,7 +106,7 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 | TSEC-07 | `allowBackup=false`, no exported components (manifest test) | L4 |
 | TSEC-08 | Biometric key invalidation path (enrollment change simulated via a Keystore test double) + manual on device | L5 + L8 |
 | TSEC-09 | Release build contains no `Log` calls (bytecode check) | CI |
-| TSEC-10 | Argon2id known-answer vector; parameter calibration bounds | L5 |
+| TSEC-10 | Argon2id known-answer vectors (RFC 9106 §5.3, Argon2id); `argon2kt` and the BouncyCastle fallback must produce identical output for the same inputs (D-17); parameter calibration bounds | L5 (+ L1 for BouncyCastle on JVM) |
 | TSEC-11 | PIN change re-wraps the DEK; the old PIN no longer works; data intact | L5 |
 | TSEC-12 | DB key rotation (`rekey`) preserves data | L5 |
 
@@ -97,7 +117,7 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 | TBK-01 | Round trip: backup → restore on a clean install → identical table contents (hash per table) and INV checks pass |
 | TBK-02 | Tamper: flip one byte in each region (header, manifest, payload, final chunk) → rejected; live data untouched |
 | TBK-03 | Truncation and chunk reordering → rejected |
-| TBK-04 | Wrong Recovery Key → clean failure |
+| TBK-04 | Wrong recovery secret (backup password or, if enabled, Recovery Key) → clean failure; no partial data written |
 | TBK-05 | Conflict cases C0–C4 produce the correct UI path; C2/C4 require typed confirmation |
 | TBK-06 | Fault injection: kill the process at each restore step → on restart, live DB is intact (or the restored DB is complete), never partial |
 | TBK-07 | Older schema archive restores through migrations |
@@ -106,6 +126,20 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 | TBK-10 | Drive disconnected / no network → app fully functional; outbox keeps archives |
 | TBK-11 | Scheduled backup: due at session end → archive created → worker uploads with the app closed |
 | TBK-12 | Archive contains no plaintext financial strings (grep test on the archive) |
+| TBK-13 | Recovery slots: an archive opens with **each** enabled method independently; it fails cleanly with a wrong password or key |
+| TBK-14 | Backup-password strength gate: rejects 6/8-digit numbers and common passwords; accepts ≥ 3 random words |
+| TBK-15 | Changing a method re-wraps retained archives on request; old secret no longer opens re-wrapped archives |
+| TBK-16 | **Block Store spike (device, before any M3 code):** store/retrieve; E2EE availability flag; behaviour after (a) Google restore to a second device, (b) "set up as new", (c) Samsung Smart Switch — results decide D-03 M3 |
+
+## 5a. UX tests (`12_…`)
+
+| Test | Method | Target |
+|---|---|---|
+| Step counts per key task (REQ-UX-01) | Compose UI tests that count interactions | Targets in `12_…` §2 |
+| Performance budgets (REQ-UX-03) | Macrobenchmark: startup, unlock→dashboard, tab switch, Quick Add open, scroll `FrameTimingMetric`; run on the S25 Ultra (authoritative) and the CI emulator (indicative) | `12_…` §6 |
+| Reduce motion (REQ-UX-06) | UI tests at animator scale 0: no transition waits, all content reachable | Pass |
+| Usability sessions (REQ-UX-04) | Protocol in `12_…` §7 | SUS ≥ 80; task targets met |
+| Dashboard customization (REQ-UX-05) | Reorder/resize/add/remove persists across restarts and restores | Pass |
 
 ## 6. UI, localization and accessibility tests
 
@@ -120,8 +154,8 @@ Each is a script plus hand-computed expected statements, reviewed by the product
 ## 7. Release verification (§10 "verify APK build and installation")
 
 1. CI builds a **signed release APK** (`assembleRelease`) and prints the `apksigner verify --print-certs` output.
-2. CI installs that exact APK on an emulator (API 26 and API 36 images): `adb install`, launch, onboarding smoke test, create entry, lock/unlock, backup to file, restore.
-3. Product owner installs the same artifact (SHA-256 recorded in TEST_REPORT.md) on a physical device and completes checklist L8 (biometric, Drive connect, scheduled backup, restore on a second device or after clearing data).
+2. CI checks 16 KB alignment of the packaged native libraries (`zipalign -c -P 16 4` plus an ELF LOAD-alignment script), then installs that exact APK on emulators (**API 36 and API 37** images): `adb install`, launch, onboarding smoke test, create entry, lock/unlock, backup to file, restore.
+3. Product owner installs the same artifact (SHA-256 recorded in TEST_REPORT.md) on the **Galaxy S25 Ultra (Android 17)** and completes checklist L8 (biometric, Drive connect, scheduled backup, restore on a second device or after clearing data, performance budgets).
 4. Only after 1–3 pass with evidence is the release marked "verified" in PROJECT_STATUS.md.
 
 ## 8. CI pipeline (GitHub Actions — decision D-11)
@@ -131,7 +165,8 @@ on: push / pull_request
 jobs:
   jvm-tests:        ./gradlew :core:*:test detekt                      (fast, ~3–5 min)
   android-build:    setup-java 21 → Android SDK on runner → assembleDebug lint testDebugUnitTest
-  instrumented:     reactivecircus/android-emulator-runner (API 26, 36) → connectedDebugAndroidTest
+  instrumented:     reactivecircus/android-emulator-runner (API 36, 37) → connectedDebugAndroidTest
+  benchmarks:       macrobenchmark on emulator (indicative only; authoritative runs on the S25 Ultra)
   screenshots:      Roborazzi verify (EN/AR)
   release (tags):   assembleRelease (signing via secrets) → apksigner verify → emulator install smoke → upload APK + SHA-256 as artifact
 ```

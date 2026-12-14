@@ -33,7 +33,8 @@ Initial rule set (Phase 7):
 | INS-CAT-SPIKE | Category spend this month > 3-month median × 1.3 (and above a minimum amount) | Expense lines in both periods |
 | INS-BUDGET | Budget line ≥ 80% / 100% used | Budget line + expense lines |
 | INS-RATE-STALE | A held currency's latest rate older than 7 days | `fx_rate` row |
-| INS-PRICE-STALE | A holding valued with a price older than N days or at cost | `price_snapshot` row |
+| INS-PRICE-STALE | A holding valued with a stale price (digital assets > 24 h, others > 7 days) or at cost | `asset_price` row |
+| INS-CONCENTRATION | One asset (e.g. BTC) > X% of net worth (default 40%) | Valuation snapshot + prices |
 | INS-DEBT-DUE | Installment due within 7 days or overdue | Installment + debt |
 | INS-DOUBLE | Income override flagged as a possible double count (W-02) | Both entries |
 | INS-NO-BACKUP | No verified backup in 30 days | `backup_record` |

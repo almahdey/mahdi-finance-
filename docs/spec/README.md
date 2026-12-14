@@ -2,24 +2,30 @@
 
 | File | Status | Authority |
 |---|---|---|
-| `ADDENDUM_v1.0.md` | Present (verbatim copy) | Highest — overrides conflicting master-prompt decisions |
-| `MASTER_PROMPT.md` | **Missing** | Base requirements, superseded where the addendum conflicts |
+| `ADDENDUM_v1.0.md` | Present (verbatim copy, 2026-12-13) | Overrides conflicting master-prompt decisions |
+| `MASTER_PROMPT.md` | Present since 2026-12-14 (owner commit `9c0b553`) — **its content is the Addendum v1.0, not a separate master prompt** (see below) | Same as the addendum |
+| `OWNER_DECISIONS_2026-12-14.md` | Present (verbatim) | **Highest** for the items it decides (D-03, D-04, D-06, D-08, UX). It overrides both files above where it differs, e.g. it removes the mandatory Recovery Key |
 
-## Gap: the original master prompt is not in this repository
+## Comparison of `MASTER_PROMPT.md` with the addendum (2026-12-14)
 
-The addendum refers to "the original MAHDI FINANCE master prompt" and to
-"the approved project phases". Neither was available when Phase 0 was written
-(the repository was empty). Consequences:
+**Method.** Both files were normalised: Markdown markers removed, blank lines dropped, whitespace trimmed. They were then compared line by line with Python `difflib`.
 
-1. The Phase 0 blueprint is derived from the addendum alone, plus explicitly
-   labelled assumptions (see `docs/blueprint/00_PHASE0_OVERVIEW.md`, section
-   "Assumptions").
-2. The phase plan in `docs/blueprint/11_PHASE_PLAN_AND_ESTIMATES.md` is a
-   **proposal**. If the master prompt defines different phases, those win and
-   the plan will be re-mapped.
-3. Any master-prompt feature not named in the addendum (for example specific
-   report types or modules) is not yet in the traceability matrix.
+| Measure | `ADDENDUM_v1.0.md` | `MASTER_PROMPT.md` |
+|---|---|---|
+| Non-empty normalised lines | 168 | 163 |
+| SHA-256 (raw file) | `d842f61f…` | `801a4d1c…` |
 
-**Action for the product owner:** add the master prompt as
-`docs/spec/MASTER_PROMPT.md`. Phase 0 will then be re-checked against it and
-the traceability matrix extended before implementation starts.
+**Result.** The two files differ in only one place: the 6-line provenance note that was added to the top of the addendum copy at Phase 0. Every requirement sentence, from §1 to §10, is identical, including "BEGIN WITH PHASE 0 ONLY".
+
+**What this means**
+
+1. `MASTER_PROMPT.md` adds **no new requirement**. The clause-by-clause audit in `REQUIREMENTS_TRACEABILITY.md` §0 confirms that all of its clauses were already traced.
+2. Line 5 of the file reads: "This document supplements and overrides … the original MAHDI FINANCE master prompt". So the text itself points to an **earlier, separate document**, and that document is still not in the repository.
+3. "Use the approved project phases" (§9) still has no phase definition in any source. The phase plan in `docs/blueprint/11_PHASE_PLAN_AND_ESTIMATES.md` therefore remains a **proposal**, which the owner approves together with Phase 0.
+
+**Question for the owner (Q-09).** Is there an earlier, longer master prompt (modules, reports, phases)?
+
+- **If yes:** please add it, for example as `docs/spec/MASTER_PROMPT_ORIGINAL.md`. Phase 0 will be re-checked against it before implementation.
+- **If no:** the Addendum plus the owner decisions are the complete specification, and REQ-GOV-01 is satisfied by approving the proposed phase plan (Q-10).
+
+The owner's file is kept exactly as committed. It has not been edited or reformatted.

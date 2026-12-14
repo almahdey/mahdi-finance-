@@ -29,7 +29,7 @@ flowchart TB
   A --> A2[S-22 Cash-flow statement]
   A --> A3[S-23 Balance sheet / Net worth trend]
   A --> A4[S-24 Spending & income by category]
-  A --> A5[S-25 Investment performance]
+  A --> A5[S-25 Portfolio performance<br/>investments & digital assets]
   A --> A6[S-26 Budget vs actual]
   A --> A7[S-27 Insights list]
   A --> A8[S-28 FX exposure]
@@ -39,7 +39,7 @@ flowchart TB
   Q --> Q3[S-33 Transfer / FX exchange]
   Q --> Q4[S-34 Work session]
   Q --> Q5[S-35 Debt]
-  Q --> Q6[S-36 Investment]
+  Q --> Q6[S-36 Investment / digital asset]
   Q --> Q7[S-37 Income advance]
 
   C --> C1[S-41 Day agenda]
@@ -47,15 +47,16 @@ flowchart TB
   C --> C3[S-43 Confirm occurrence → pre-filled Quick Add]
 
   M --> M1[S-51 Accounts] --> M1a[S-52 Account ledger]
-  M --> M2[S-53 Journal / Transactions] --> M2a[S-54 Entry detail · void · edit]
+  M --> M2[S-53 Transactions] --> M2a[S-54 Transaction detail · Edit · Delete with undo]
+  M2a -. Advanced view only .-> M2b[S-74 Edit history & accounting lines]
   M --> M3[S-55 Work & Employers] --> M3a[S-56 Employer detail · pay rates · sessions]
   M --> M4[S-57 Income Advance Bridge]
   M --> M5[S-58 Debts] --> M5a[S-59 Debt detail · schedule]
-  M --> M6[S-60 Investments] --> M6a[S-61 Holding detail · lots · prices]
+  M --> M6[S-60 Portfolio<br/>Investments · Digital assets tabs] --> M6a[S-61 Holding detail · lots · prices · wallets]
   M --> M7[S-62 Budgets]
   M --> M8[S-63 Goals & Allocations]
   M --> M9[S-64 Forecast scenarios]
-  M --> M10[S-65 Currencies & Rates]
+  M --> M10[S-65 Currencies, Assets & Prices]
   M --> M11[S-66 Chart of Accounts / Categories]
   M --> M12[S-67 Reports & Export]
   M --> M13[S-70 Backup & Restore]
@@ -81,7 +82,7 @@ Priority: **M** = MVP (must ship in v1) · **S** = should ship in v1 · **O** = 
 | S-22 | Cash-flow statement | Direct method, operating/investing/financing/FX, non-cash disclosures | journal | M | 7 |
 | S-23 | Balance sheet / Net worth trend | Book vs market, decomposition, interactive chart | reporting | M | 7 |
 | S-24 | Category analysis | Spending and income by account, trends, interactive charts | journal | M | 7 |
-| S-25 | Investment performance | Cash returns, realized, unrealized as separate columns | lots, prices | M | 6 |
+| S-25 | Portfolio performance | Investments and digital assets in separate sections; cash returns, realized and unrealized in separate columns | lots, prices | M | 6 |
 | S-26 | Budget vs actual | Limits vs posted expenses | budgets | S | 7 |
 | S-27 | Insights | Deterministic rule results with source links | reporting | S | 7 |
 | S-28 | FX exposure | Holdings by currency, unrealized FX | reporting | S | 7 |
@@ -91,7 +92,7 @@ Priority: **M** = MVP (must ship in v1) · **S** = should ship in v1 · **O** = 
 | S-33 | Transfer / FX exchange form | Same or cross-currency, optional fee (W-13/W-14) | ledger | M | 4 |
 | S-34 | Work session form | Employer, rate, start/end/break → gross. Status planned/completed. Batch entry. | work | M | 5 |
 | S-35 | Debt form | Borrow/lend/repay/collect, interest split | debts | M | 6 |
-| S-36 | Investment form | Buy/sell/dividend, lots preview, realized result preview | investments | M | 6 |
+| S-36 | Investment / digital-asset form | Buy, sell, dividend; for digital assets also swap, own-wallet transfer with network fee, receive (reward/payment). Enter by fiat amount or quantity; precision per asset; realized result preview | assets | M | 6 |
 | S-37 | Income advance form | Source, amount, settlement method, expected date. Explicit note "not income · net worth effect 0" | advances | M | 5 |
 | S-40 | Financial calendar | Month grid + agenda. Markers: work (planned/completed/paid), bills, installments, advance repayment, expected salary, goals. Forecast overlay toggle. | schedules, work, journal | M | 5 |
 | S-41 | Day agenda | Items for a day, actions (complete session, confirm bill) | as above | M | 5 |
@@ -99,27 +100,30 @@ Priority: **M** = MVP (must ship in v1) · **S** = should ship in v1 · **O** = 
 | S-43 | Confirm occurrence | Opens a pre-filled form; nothing posts without confirmation | schedules | M | 5 |
 | S-50 | More | Grouped module list | — | M | 4 |
 | S-51 / S-52 | Accounts / account ledger | Balances per account and currency; running balance | journal | M | 4 |
-| S-53 / S-54 | Journal / entry detail | All entries, filters, original currency and rate shown; void/edit-by-reversal | journal | M | 4 |
+| S-53 / S-54 | Transactions / transaction detail | Logical transactions (current versions), filters, swipe actions; original currency and rate shown. **Edit → change → Save** and delete with Undo (D-06, `12_…` §4). No accounting terms in default mode. | txn | M | 4 |
+| S-74 | Edit history and accounting lines (**Advanced view only**) | Versions with field diffs, journal lines Dr/Cr, hidden correction entries, audit entries | txn_version, journal, audit | S | 4 |
 | S-55 / S-56 | Work & employers | Employers, pay rates, sessions, unpaid list, "record payment" | work | M | 5 |
 | S-57 | **Income Advance Bridge** | Per source: advance outstanding, earned unpaid, coverage, uncovered gap, expected (forecast style), actions: settle with offset / repay / record work | advances | M | 5 |
 | S-58 / S-59 | Debts | Borrowed/lent, schedule, outstanding, interest | debts | M | 6 |
-| S-60 / S-61 | Investments | Holdings, lots, price entry, valuation | investments | M | 6 |
+| S-60 / S-61 | Portfolio (Investments · Digital assets) | Separate tabs. Holdings per location (exchange/wallet/broker), lots, price entry with timestamp, current and historical valuation, stale-price flags | assets | M | 6 |
 | S-62 | Budgets | Monthly limits per category | budgets | S | 7 |
 | S-63 | Goals & allocations | Targets, allocate/release, progress | goals | M | 7 |
 | S-64 | Forecast scenarios | Edit assumptions, compare scenarios | forecast | S | 7 |
-| S-65 | Currencies & rates | Activate currencies, rate history, add rate, staleness flags | fx | M | 6 |
+| S-65 | Currencies, assets and prices | Fiat currencies (IQD, USD, …) and digital assets (BTC, ETH, …) in separate lists; precision; FX-rate and price history; staleness; optional price-feed switch (D-14) | fx, asset_price | M | 6 |
 | S-66 | Chart of accounts | Tree, add/rename/archive, bilingual names | accounts | M | 4 |
 | S-67 | Reports & export | PDF/CSV export of statements (plaintext warning), SAF destination | reporting | S | 7 |
-| S-70 | Backup & restore | Status, last verified backup, Recovery Key setup, manual backup, schedule, Drive connect/disconnect, version list | backup | M | 8 |
+| S-70 | Backup & restore | Status, last verified backup, recovery-methods status (D-03), manual backup, schedule, Drive connect/disconnect, version list | backup | M | 8 |
 | S-71 | Restore preview | Archive metadata, counts, date, conflict analysis | backup | M | 8 |
 | S-72 | Restore confirmation | Typed confirmation when local is newer; snapshot notice | backup | M | 8 |
-| S-73 | Recovery Key display/verify | One-time display, re-entry check | backup | M | 8 |
+| S-73 | Recovery methods setup | Per D-03: backup password (with strength meter and suggested passphrase), Block Store toggle (if verified), optional Recovery Key (one-time display + re-entry check) | backup | M | 8 |
 | S-80 | Security | Biometric on/off, auto-lock timer, lock on screen-off, screenshots allowed, change PIN, rotate DB key | security | M | 3 |
-| S-85 | Settings | Language, digits, reporting currency, display decimals, available-cash horizon, chart direction | settings | M | 4 |
+| S-85 | Settings | Language, digits, reporting currency, display decimals, available-cash horizon, chart direction, **Advanced view** (accounting details, default off), animations | settings | M | 4 |
 | S-90 | Privacy & AI | What leaves the device (Drive backups encrypted; AI off by default), AI provider config, data preview | settings | M (privacy) / O (AI) | 9 |
 | S-95 | Help / About / Licenses | User guide, open-source licenses | — | M | 10 |
 
-Total: 52 screens — 46 M, 6 S (S-26, S-27, S-28, S-62, S-64, S-67); the AI part of S-90 is optional.
+Total: 53 screens — 46 M, 7 S (S-26, S-27, S-28, S-62, S-64, S-67, S-74); the AI part of S-90 is optional.
+
+> Interaction details (step targets, smart defaults, gestures, motion, performance budgets, plain-language vocabulary) are specified in `12_UX_INTERACTION_DESIGN.md`. That document takes precedence for any interaction question.
 
 ### 2.1 Dashboard rule (§6 "actual database-derived information")
 

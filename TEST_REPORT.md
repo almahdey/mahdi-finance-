@@ -6,22 +6,23 @@ Rules (Addendum §9, §10):
 - A failing or skipped test is reported as such.
 - No feature is described as working without a passing test referenced here.
 
-## Current state — Phase 0 (2026-12-13)
+## Current state — Phase 0 Revision 1 (2026-12-14)
 
 **No application code exists yet, so no product tests have been executed.** Every test suite in `docs/blueprint/10_TEST_STRATEGY.md` is in the state *Not started*.
 
 | Suite | Layer | Status |
 |---|---|---|
 | Money and precision (`:core:money`) | L1 | Not started (P1) |
-| Ledger workflows W-01…W-20 | L1 | Not started (P2) |
-| Property invariants INV-01…INV-12, INV-ADV | L2 | Not started (P2) |
-| Golden scenarios G-01…G-06 | L3 | Not started (P2/P5–P7) |
+| Ledger workflows W-01…W-26 (incl. seamless edit W-20, digital assets W-21…W-26) | L1 | Not started (P2/P6) |
+| Property invariants INV-01…INV-15, INV-ADV | L2 | Not started (P2) |
+| Golden scenarios G-01…G-08 | L3 | Not started (P2/P5–P7) |
 | DB / triggers / migrations | L4 | Not started (P3) |
 | Security TSEC-01…TSEC-12 | L5 | Not started (P3) |
 | UI and screenshots (EN/AR) | L6 | Not started (P1+) |
 | Drive client (MockWebServer) | L7 | Not started (P8) |
-| Backup/restore TBK-01…TBK-12 | L5/L7 | Not started (P8) |
-| Manual device checklist | L8 | Not started (each phase gate) |
+| Backup/restore TBK-01…TBK-16 (incl. recovery slots, Block Store spike) | L5/L7/L8 | Not started (P8) |
+| UX: step counts, performance budgets, usability (SUS) | L6/L8 | Not started (P1+) |
+| Manual device checklist (S25 Ultra, Android 17) | L8 | Not started (each phase gate) |
 | Release build + install verification | §7 | Not started (P10) |
 
 ## Phase 0 environment checks (facts used by the blueprint)
@@ -42,6 +43,21 @@ These are checks of the build environment and dependency sources. They are **not
 | E-10 | Jetpack security-crypto status | developer.android.com release notes | Deprecated ("Deprecated all APIs in favour of existing platform APIs and direct use of Android Keystore", 1.1.0-alpha07 2025-04-09) |
 | E-11 | Recommended Drive authorization API | developer.android.com/identity/authorization | `AuthorizationClient` recommended; silent re-authorize; `revokeAccess()` available |
 | E-12 | Google Play target API | developer.android.com target-sdk page | API 36 for new apps/updates since 2026-08-31 |
-| E-13 | Drive scope classification, Drive checksum fields, SQLCipher Room factory class | developers.google.com, zetetic.net | **Not verified** — hosts unreachable from this environment; re-check in P3/P8 |
+| E-13 | Drive scope classification, Drive checksum fields, SQLCipher Room factory class | developers.google.com, zetetic.net | **Not verified** — hosts unreachable from this environment; re-check in P3/P8. *Update 2026-12-14:* the SQLCipher factory class is now verified from the AAR (E-14). |
+
+## Revision 1 checks (2026-12-14) — D-08 security-library compatibility and master prompt
+
+These checks cover libraries, documentation and repository contents. They are **not** product tests. Artifacts were downloaded from Maven Central, and their SHA-1 was compared with the `.sha1` file Maven Central publishes. All three matched.
+
+| # | Check | Command / source | Result |
+|---|---|---|---|
+| E-14 | SQLCipher `net.zetetic:sqlcipher-android:4.21.0` AAR | Unzipped, then manifest read, ELF program headers parsed (scratchpad `elfcheck.py`), `classes.jar` listed | `minSdkVersion="23"` (≤ 36 ✔). `libsqlcipher.so` LOAD `p_align=16384` on arm64-v8a, armeabi-v7a, x86, x86_64 (16 KB ✔). Classes present: `net.zetetic.database.sqlcipher.SupportOpenHelperFactory`, `net.zetetic.database.sqlcipher.driver.SQLCipherDriver` ✔. POM deps: `androidx.sqlite` 2.7.0, kotlin-stdlib 2.2.10. No `System.loadLibrary` inside the library, so the app must call it. SHA-1 `48597a3a…` = Maven Central |
+| E-15 | `com.lambdapioneer.argon2kt:argon2kt:1.6.0` AAR | Same method | `minSdkVersion="21"` ✔. `libargon2jni.so` and `libargon2native.so` LOAD `p_align=16384` on all 4 ABIs ✔. SHA-1 `7d9e4fb9…` = Maven Central |
+| E-16 | BouncyCastle `bcprov-jdk18on:1.87` (Argon2 fallback) | `unzip -l`; manifest | `org.bouncycastle.crypto.generators.Argon2BytesGenerator` and `params.Argon2Parameters` present ✔. Bundle-Version 1.87. SHA-1 `3cf2bbc1…` = Maven Central |
+| E-17 | Android 17 / toolchain facts | developer.android.com: release notes and behavior-change pages (via web-fetch) | Android 17 = **API 37** ✔. AGP 9.5 supports up to API 37 (latest 9.5.3; Gradle ≥ 9.6.0; JDK 17) ✔. `androidx.biometric` **1.4.0 stable** (2026-12-02) ✔. Room **2.8.5 stable** (2026-09-09); custom open-helper support not mentioned → P3 spike (D-18). Target-37 changes noted: `FLAG_SECURE` required for capture protection; resizability opt-out removed; Keystore limit 50,000 keys per app. Play: apps targeting 35+ must support 16 KB pages; non-compliant updates blocked from 2027-02-01 |
+| E-18 | Google Block Store documentation | developers.google.com (5 URLs) via web-fetch | **Not verified**: host unreachable or 404. M3 stays UNVERIFIED; device spike TBK-16 required before adoption |
+| E-19 | Master prompt | `git fetch`; GitHub contents API; normalised `difflib` comparison | Owner commit `9c0b553` added `docs/spec/MASTER_PROMPT.md` (6,797 bytes). Normalised text is **identical** to `ADDENDUM_v1.0.md` apart from our 6-line provenance note (168 vs 163 non-empty lines). Clause audit: 0 unmapped clauses (`REQUIREMENTS_TRACEABILITY.md` §0) |
+| E-20 | Worked examples in docs 13 and 14 | Python `Decimal` recomputation (re-run 2026-12-14) | All W-21…W-26 figures match (20,034; 10,672; 376,992 / 2,620 / 379,505.28 / 106.72, balanced; 1,965; 660,000 / 5,000). Valuation: BTC 0.00398, book 500,142.72, MV 465,660, −34,482.72; ETH 273,000, +11,000. **Inconsistency found and fixed:** G-07 put the ETH reward before the valuation, but the valuation excluded it (with it, ETH would be +10,985). The scope is now stated in doc 13 and G-07. Brute-force table (doc 14 M2) recomputed: 8.3 min, 13.9 h, 6.2 d, 7.45 y, 44.7 y, 57,900 y — all match |
+| E-21 | Mermaid diagrams after Revision 1 | Playwright + mermaid 11.17.2 render of every ```` ```mermaid ```` block in `docs/blueprint/*.md` | **12 diagrams, 0 failures** (docs 01 ×3, 02 ×3, 06, 07, 08 ×2, 11, 14) |
 
 Conclusion: in this container, only the pure-Kotlin modules can be built and tested. Android builds, instrumented tests and APK installation verification require GitHub Actions (decision D-11) or the product owner's device.

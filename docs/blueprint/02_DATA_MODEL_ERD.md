@@ -18,6 +18,31 @@ erDiagram
   JOURNAL_LINE ||--o{ SETTLEMENT : "open item (debit side)"
   JOURNAL_LINE ||--o{ SETTLEMENT : "settling line"
   ACCOUNT ||--|| ACCOUNT_BALANCE_CACHE : "cached balance per currency"
+  TXN ||--|{ TXN_VERSION : "versions (edit history)"
+  TXN_VERSION ||--|| JOURNAL_ENTRY : "posted as"
+  TXN ||--o{ JOURNAL_ENTRY : "all entries incl. hidden corrections"
+  ASSET |o--o{ JOURNAL_LINE : "quantity of"
+
+  TXN {
+    int id PK
+    text uuid
+    text user_type "EXPENSE INCOME TRANSFER WORK ADVANCE DEBT INVESTMENT ..."
+    int current_version
+    int created_at
+    int updated_at
+    int deleted_at "nullable"
+  }
+  TXN_VERSION {
+    int id PK
+    int txn_id FK
+    int version
+    text form_snapshot_json "exact user form fields"
+    int entry_id FK
+    int reversal_entry_id FK "nullable"
+    text reason "CREATE EDIT DELETE UNDO CASCADE"
+    text diff_json
+    int changed_at
+  }
 
   CURRENCY {
     text code PK "ISO 4217 e.g. IQD"
@@ -70,8 +95,11 @@ erDiagram
     text description
     text status "DRAFT POSTED"
     int reversal_of_id FK
-    text source_type "WORK_SESSION ADVANCE DEBT INVESTMENT_TRADE SCHEDULE AI_SUGGESTION ..."
+    text source_type "WORK_SESSION ADVANCE DEBT ASSET_TRADE SCHEDULE AI_SUGGESTION ..."
     int source_id
+    int txn_id FK "logical transaction"
+    int is_system_correction "1 = hidden mirror created by an edit"
+
     int created_at
     int posted_at
   }
@@ -86,8 +114,9 @@ erDiagram
     text rate "rate used to book currency"
     int fx_rate_id FK "nullable (rate typed by user)"
     int book_amount_minor "in book currency, >= 0"
-    text quantity "investments only"
-    int lot_id FK "investments only"
+    int asset_id FK "asset lines only"
+    text quantity_atomic "integer string in atomic units e.g. satoshi, wei"
+    int lot_id FK "asset lines only"
     text memo
   }
   SETTLEMENT {
@@ -120,9 +149,10 @@ erDiagram
   COUNTERPARTY ||--o{ DEBT : "with"
   DEBT ||--o{ DEBT_INSTALLMENT : "schedule"
   DEBT ||--|| ACCOUNT : "liability/receivable account"
-  INSTRUMENT ||--o{ INVESTMENT_LOT : "lots"
-  INSTRUMENT ||--o{ PRICE_SNAPSHOT : "prices"
-  INSTRUMENT }o--|| ACCOUNT : "held in"
+  ASSET ||--o{ INVESTMENT_LOT : "lots"
+  ASSET ||--o{ ASSET_PRICE : "prices"
+  ACCOUNT ||--o{ INVESTMENT_LOT : "lots held in"
+  ASSET ||--o{ ASSET_BALANCE_CACHE : "quantity per account"
   INVESTMENT_LOT ||--o{ LOT_DISPOSAL : "sold via"
   SCHEDULE_RULE ||--o{ SCHEDULED_OCCURRENCE : "generates"
   SCHEDULED_OCCURRENCE |o--o| JOURNAL_ENTRY : "confirmed as"
@@ -189,23 +219,26 @@ erDiagram
     int interest_minor
     int settled_entry_id FK
   }
-  INSTRUMENT {
+  ASSET {
     int id PK
-    text symbol
+    text symbol "BTC ETH USDT AAPL ..."
     text name
-    text asset_class "STOCK FUND ETF BOND CRYPTO GOLD OTHER"
-    text quote_currency
-    int quantity_scale "max decimals of quantity"
-    int account_id FK
+    text asset_class "DIGITAL STOCK FUND ETF BOND GOLD OTHER"
+    int decimals "atomic precision: BTC 8, ETH 18"
+    text network "nullable, digital assets"
+    text peg_currency "nullable, stablecoins"
+    text quote_currency "default USD"
     text cost_method "FIFO AVERAGE"
+    int locked "decimals immutable once used"
   }
   INVESTMENT_LOT {
     int id PK
-    int instrument_id FK
+    int asset_id FK
+    int account_id FK "wallet or broker location"
     int open_line_id FK
     text acquired_date
-    text quantity
-    text remaining_quantity
+    text quantity_atomic
+    text remaining_quantity_atomic
     int cost_minor "quote currency incl. fees"
     int cost_book_minor
     int remaining_cost_book_minor
@@ -214,17 +247,23 @@ erDiagram
     int id PK
     int lot_id FK
     int sell_entry_id FK
-    text quantity
+    text quantity_atomic
     int cost_relieved_minor
     int cost_relieved_book_minor
   }
-  PRICE_SNAPSHOT {
+  ASSET_PRICE {
     int id PK
-    int instrument_id FK
-    text price "decimal per unit"
-    text currency_code
-    text as_of
-    text source "MANUAL IMPORT"
+    int asset_id FK
+    text quote_currency
+    text price "decimal per whole unit"
+    int observed_at "UTC ms"
+    text kind "SPOT DAILY_CLOSE TRADE"
+    text source "MANUAL TRADE FEED IMPORT"
+  }
+  ASSET_BALANCE_CACHE {
+    int account_id PK
+    int asset_id PK
+    text quantity_atomic
   }
   SCHEDULE_RULE {
     int id PK
@@ -328,6 +367,14 @@ erDiagram
     text error_code
     int created_at
   }
+  RECOVERY_SLOT {
+    int id PK
+    text method "PASSWORD RECOVERY_KEY BLOCKSTORE PASSKEY_PRF"
+    text params_json "kdf params, salt"
+    text wrapped_bmk "base64; absent for BLOCKSTORE"
+    int created_at
+    int disabled_at
+  }
   AUDIT_LOG {
     int id PK
     int at
@@ -398,7 +445,9 @@ BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
 | Work session payment status | Sum of `settlement.amount_minor` against the session's receivable line: 0 → UNPAID, partial → PARTIALLY_PAID, equal → PAID |
 | Advance outstanding | Credit line of the receipt − Σ settlements against it |
 | Debt outstanding | Balance of the debt's account in its currency |
-| Lot remaining | `remaining_quantity` and `remaining_cost_book_minor` are stored for speed but **rebuildable** from `lot_disposal`; a consistency test asserts equality |
+| Lot remaining | `remaining_quantity_atomic` and `remaining_cost_book_minor` are stored for speed but **rebuildable** from `lot_disposal`; a consistency test asserts equality |
+| Asset quantity per account | `asset_balance_cache` is rebuildable from `journal_line.quantity_atomic` (BigInteger sum in Kotlin, never SQL) |
+| Current state of a transaction | The `txn_version` with `version = txn.current_version`; hidden correction entries are excluded from lists, never from reports (INV-13) |
 | Account balance | `account_balance_cache` is rebuildable from `journal_line`; a consistency test asserts equality |
 
 ## 5. Indexes (initial)
@@ -408,7 +457,9 @@ BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
 - `settlement(open_line_id)`, `settlement(settling_line_id)`
 - `work_session(counterparty_id, start_at)`, `work_session(status)`
 - `fx_rate(base_code, quote_code, rate_date DESC)`
-- `price_snapshot(instrument_id, as_of DESC)`
+- `asset_price(asset_id, observed_at DESC)`
+- `txn(updated_at)`, `txn_version(txn_id, version)`
+- FTS5 virtual table `txn_fts` (notes, category, account, counterparty names) for global search (`12_…` §3.3)
 - `scheduled_occurrence(due_date, status)`
 
 ## 6. Migrations and schema export
@@ -420,5 +471,6 @@ BEGIN SELECT RAISE(ABORT, 'LEDGER_IMMUTABLE'); END;
 ## 7. Notes on design choices
 
 - **Why `book_amount_minor` on every line?** It freezes the historical conversion (§3: "do not recalculate historical transaction values using today's rate"), while `amount_minor` + `currency_code` + `rate` preserve the original transaction (§3: "preserve original currency and applicable rate").
-- **Why quantities and rates as TEXT?** Crypto quantities need up to 18 decimals, which overflows `Long` at realistic sizes. Rates need about 10 significant decimals. TEXT plus BigDecimal gives exactness; these values are never summed in SQL.
+- **Why quantities and rates as TEXT?** Asset quantities are stored as **integer strings of atomic units** (satoshi, wei). ETH's 18 decimals overflow a `Long` above 9.22 ETH. Rates and prices need about 10–18 significant decimals. TEXT plus BigInteger/BigDecimal gives exactness; these values are never summed in SQL. See `13_…` §2.
+- **Why `txn` + `txn_version`?** This is the seamless edit (D-06): the user edits a form snapshot while the journal stays append-only. See `04_…` W-20.
 - **Why categories are accounts:** income/expense categories *are* income/expense accounts in the chart of accounts. "Spending by category" is then just account balances, with no parallel taxonomy that could drift.

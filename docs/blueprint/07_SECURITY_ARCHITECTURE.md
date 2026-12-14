@@ -10,8 +10,8 @@ Addendum §4. Two of its sentences drive this design:
 ```mermaid
 flowchart TB
   PIN[/User PIN/] -->|Argon2id salt, m, t, p| KPIN[K_pin 256-bit<br/>derived in memory only]
-  BIO[/Biometric match<br/>BIOMETRIC_STRONG/] -->|BiometricPrompt + CryptoObject| KBIO[K_bio — Keystore AES-256-GCM<br/>auth-required per use<br/>invalidated on new enrollment<br/>StrongBox if available]
-  KDEV[K_dev — Keystore AES-256-GCM<br/>no user auth · unlockedDeviceRequired API 28+<br/>device-bound, non-exportable]
+  BIO[/Biometric match<br/>BIOMETRIC_STRONG/] -->|BiometricPrompt + CryptoObject| KBIO[K_bio — Keystore AES-256-GCM<br/>auth-required per use<br/>invalidated on new enrollment<br/>StrongBox if available — expected on S25 Ultra, checked at runtime]
+  KDEV[K_dev — Keystore AES-256-GCM<br/>no user auth · unlockedDeviceRequired<br/>device-bound, non-exportable]
 
   DEK[(DEK — 256-bit random<br/>SQLCipher raw key)]
   KPIN -->|AES-GCM wrap| WPIN[W_pin = Enc_K_pin DEK]
@@ -19,8 +19,8 @@ flowchart TB
   KBIO -->|AES-GCM wrap| WBIO[W_bio = Enc_K_bio DEK<br/>file: keys/dek.bio]
   DEK --> DB[(mahdi.db<br/>SQLCipher AES-256 page encryption + HMAC)]
 
-  RK[/Recovery Key — 160-bit<br/>shown once to the user/] -->|HKDF-SHA256| BMK[BMK — Backup Master Key]
-  BMK -->|stored encrypted inside DB<br/>setting table| DB
+  BMK[BMK — Backup Master Key<br/>random 256-bit, per book] -->|stored inside DB| DB
+  REC[/Recovery methods — D-03 open<br/>backup password · Block Store · optional Recovery Key<br/>see 14_BACKUP_RECOVERY_OPTIONS/] -.each wraps BMK in a key slot.-> BMK
   BMK -->|wraps per-archive key| ARCH[(.mfbk archives)]
 ```
 
@@ -30,8 +30,8 @@ flowchart TB
 | K_pin | Argon2id(PIN, salt) on every PIN unlock | Never stored | Wraps the DEK | Seconds |
 | K_dev | Android Keystore, non-exportable | Keystore | Outer wrap of W_pin so the file is useless off-device | App install |
 | K_bio | Android Keystore, `setUserAuthenticationRequired(true)`, strong biometric only, `setInvalidatedByBiometricEnrollment(true)` | Keystore | Wraps the DEK; usable only right after a successful biometric match (CryptoObject) | Until biometric enrollment changes |
-| Recovery Key (RK) | `SecureRandom`, 20 bytes → 32 Crockford Base32 characters plus a check group | **Only with the user** (paper/password manager) | Root of backup encryption | User-controlled; rotatable |
-| BMK | HKDF-SHA256(RK, salt = lineage_id, info = "mahdi-backup-v1") | Inside the encrypted DB, so it is usable only when unlocked | Wraps each archive's random file key | Until RK rotation |
+| BMK | `SecureRandom`, 32 bytes, when backup is first enabled (**revised**: no longer derived from a Recovery Key) | Inside the encrypted DB, so usable only when unlocked; plus one key slot per enabled recovery method | Wraps each archive's random file key | Until explicitly rotated |
+| Recovery-method secrets | Backup password (Argon2id heavy), optional Recovery Key, optional Block Store copy — **decision D-03 open** | Never stored in clear. Slots hold BMK wrapped by each method. | Reach the BMK on a new phone | See `14_…` |
 
 **Separation (§4 "separate backup encryption key"):** backups never use the DEK. Leaking a backup archive does not expose the device DB key, and vice versa.
 
@@ -42,7 +42,7 @@ flowchart TB
 1. Generate the DEK and create the database with SQLCipher (`SupportOpenHelperFactory(dekBytes)` — the exact class is to be verified in Phase 3).
 2. PIN entry (twice) → calibrate Argon2id parameters on this device (target 300–700 ms) → derive K_pin → W_pin → wrap with K_dev → `keys/dek.pin`. Store salt and parameters in `keys/pin.params`. These are not secret.
 3. Optional biometric → create K_bio → BiometricPrompt(CryptoObject(cipher ENCRYPT)) → W_bio → `keys/dek.bio`.
-4. The Recovery Key is created later, when the user first enables backup (S-73).
+4. The BMK and the recovery method(s) are set up later, when the user first enables backup (S-73; methods per D-03, `14_…`).
 
 ### 2.2 Unlock
 
@@ -86,19 +86,29 @@ The JVM cannot guarantee that memory is wiped (GC copies, immutable Strings). We
 | Change PIN | Unlock (old PIN or biometric) → new Argon2id salt → re-wrap the DEK → atomic file replace. The database is not re-encrypted. |
 | New fingerprint/face enrolled on the device | K_bio is invalidated by Android → biometric unlock fails cleanly → PIN required → offer to re-enable biometric. |
 | Rotate database key | Security screen → new DEK → `PRAGMA rekey` → re-wrap with K_pin and K_bio. Used after a suspected compromise. |
-| Rotate Recovery Key | Generate a new RK → new BMK → new archives use it. Old archives still need the old RK. Offer to delete old Drive archives after the first verified new backup. |
+| Change a recovery method (password/Recovery Key/Block Store) | Re-wrap the BMK for the new method; new archives get the new slot. Old archives keep their old slots, so the app offers to re-wrap retained archives (`14_…` §6). |
+| Rotate the BMK (suspected compromise) | New BMK → full new backup → offer to delete old archives. |
+
+### 2.5 Device-specific notes (S25 Ultra, Android 17) — to confirm on the device in P3
+
+| Item | Expectation | Verification |
+|---|---|---|
+| Fingerprint (ultrasonic, under-display) | Class 3 / BIOMETRIC_STRONG, so it can release K_bio through a CryptoObject | `BiometricManager.canAuthenticate(BIOMETRIC_STRONG)` + manual test |
+| Samsung face recognition | Expected **not** Class 3, so it **cannot** unlock the vault (by design: only strong biometrics release keys) | Manual test; the UI explains why only fingerprint is offered |
+| StrongBox (Knox Vault) | Expected available; K_bio/K_dev requested with `setIsStrongBoxBacked(true)`, falling back to TEE | `KeyInfo.getSecurityLevel()` logged in debug builds |
+| minSdk 36 simplifications | `setUserAuthenticationParameters`, `setUnlockedDeviceRequired`, `setRecentsScreenshotEnabled`, per-app locales and `EXTRA_IS_SENSITIVE` are all always available. No legacy code paths are needed. | Lint `NewApi` clean |
 
 ## 3. Platform hardening
 
 | Control | Implementation |
 |---|---|
-| Recent-apps preview protection | `FLAG_SECURE` on the activity window by default, so the recents thumbnail is blank and screenshots are blocked. If the user allows screenshots (setting), still hide recents previews via `setRecentsScreenshotEnabled(false)` on API 33+; on older APIs FLAG_SECURE stays on while backgrounded. |
+| Recent-apps preview protection | `FLAG_SECURE` on the activity window by default, so the recents thumbnail is blank and screenshots are blocked. If the user allows screenshots (setting), recents previews are still hidden via `setRecentsScreenshotEnabled(false)`, always available at minSdk 36. With target SDK 37, `setContentCaptureEnabled(false)` no longer disables content capture and `FLAG_SECURE` is the supported mechanism (verified), which is our default. |
 | OS backup of app data | `android:allowBackup="false"` and `dataExtractionRules` excluding all domains. Wrapped keys are device-bound, so OS backup would produce an unusable copy; the DB is exported only through our own encrypted archive. |
-| Network | `INTERNET` used only by `:core:drive` and `:core:ai`. Network Security Config: cleartext disabled, system CAs only. |
+| Network | `INTERNET` used only by `:core:drive`, `:core:prices` (opt-in) and `:core:ai` (opt-in). Network Security Config: cleartext disabled, system CAs only. With target SDK 37, Certificate Transparency and ECH are enabled by default (verified). |
 | Logging | R8 strips `android.util.Log` in release. Custom Lint/Detekt rule forbids logging `@Sensitive` types (Money, account names, PIN, keys). |
 | Error handling | Typed errors → localized, generic messages. Stack traces never shown. Crash handler writes a local, sanitized report (exception class + frames, no messages) only on opt-in. |
 | Tapjacking | `filterTouchesWhenObscured` on PIN pad, restore confirmation and key-display screens. |
-| Clipboard | Recovery Key copy marks the clip sensitive (`EXTRA_IS_SENSITIVE`, API 33+) and clears it after 60 s. Amounts are not auto-copied. |
+| Clipboard | Copying a Recovery Key or suggested passphrase marks the clip sensitive (`EXTRA_IS_SENSITIVE`) and clears it after 60 s. Amounts are not auto-copied. |
 | Keyboard | Sensitive text fields set `IME_FLAG_NO_PERSONALIZED_LEARNING`; the PIN uses a custom keypad. |
 | Exported components | None except the launcher activity. No content providers exported. FileProvider only for user-initiated exports. |
 | Dependencies | Minimal list; versions pinned in a version catalog; Gradle dependency verification (checksums) enabled. |
@@ -115,12 +125,13 @@ The JVM cannot guarantee that memory is wiped (GC copies, immutable Strings). We
 | T4 | Forensic copy of storage | DB ciphertext; W_pin' needs device-bound K_dev; W_bio needs a biometric-gated key | Low |
 | T5 | Rooted/compromised device while locked | An attacker with root can call K_dev and brute-force the PIN offline against W_pin: Argon2id at ~0.5 s per guess ⇒ 10⁶ 6-digit PINs ≈ 5.8 CPU-days. | **Medium.** Mitigation: offer 8+ digit or alphanumeric PIN (10⁸ ⇒ ~1.6 CPU-years). Disclosed honestly in Help. |
 | T6 | Rooted device while unlocked | DEK is in memory | **High; out of scope** (no app can defend fully) |
-| T7 | Drive account compromise | Archives are AES-256-GCM under a key derived from a 160-bit Recovery Key; no plaintext metadata of financial value | Low (attacker can delete backups → local copy and manual exports remain) |
+| T7 | Drive account compromise | Archives are AES-256-GCM; the BMK is reachable only through an enabled recovery method; no plaintext metadata of financial value | **Depends on D-03**: low with a Recovery Key; strength-dependent with a backup password (offline guessing); with Block Store, Google account + old screen lock suffices (`14_…` §3) |
 | T8 | Backup file leaked | Same as T7 | Low |
 | T9 | Network MITM | TLS only; Google APIs; no custom endpoints | Low |
 | T10 | Screenshots/recents leakage | FLAG_SECURE default | Low |
-| T11 | User forgets PIN | Biometric unlock → set new PIN; otherwise restore from backup with RK | Data since last backup lost if no biometric (documented) |
-| T12 | User loses Recovery Key | Local data unaffected; generate a new RK while unlocked | Old backups permanently unreadable (by design; documented) |
+| T11 | User forgets PIN | Biometric unlock → set new PIN; otherwise restore from backup with a recovery method | Data since last backup lost if no biometric (documented) |
+| T12 | User loses the secret of a recovery method | Local data unaffected; set up a new method while unlocked | Old archives unreadable via that method; still openable via any other enabled method (why Option B uses two) |
+| T14 | Phone stolen after the screen lock was observed (shoulder-surfing) | App PIN/biometric still protect the local DB; Android/Samsung theft protection | If Block Store (M3) is enabled: backups restorable by the thief **with** the Google account — explicit owner question Q-02 |
 | T13 | Optional AI provider receives data | Off by default; explicit data preview; aggregated data only; provider key stored encrypted in DB | Provider-side retention → documented in S-90 |
 
 ## 5. Argon2id parameters

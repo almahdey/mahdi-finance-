@@ -17,7 +17,7 @@
 
 ## 2. Seed chart (default for a new book)
 
-`P` = placeholder/group · `S` = system (cannot delete) · `L` = counts as liquid for Available Cash (user-changeable) · `R` = restricted by default · `*` = created per entity (employer / counterparty / holding / currency)
+`P` = placeholder/group · `S` = system (cannot delete) · `L` = counts as liquid for Available Cash (user-changeable) · `R` = restricted by default · `*` = created per entity (employer / counterparty / holding / currency / asset-location)
 
 ### 1000 ASSETS
 
@@ -36,10 +36,11 @@
 | 1300 | Investments | الاستثمارات | P S | — |
 | 1310-* | Stocks — {holding} | أسهم — {الأصل} | * | INVESTMENT |
 | 1320-* | Funds and ETFs — {holding} | صناديق — {الأصل} | * | INVESTMENT |
-| 1330-* | Crypto-assets — {holding} | أصول رقمية — {الأصل} | * | INVESTMENT |
 | 1340-* | Precious Metals — {holding} | معادن ثمينة — {الأصل} | * | INVESTMENT |
 | 1350-* | Bonds and Sukuk — {holding} | سندات وصكوك — {الأصل} | * | INVESTMENT |
 | 1390-* | Other Investments — {holding} | استثمارات أخرى — {الأصل} | * | INVESTMENT |
+| 1400 | Digital Assets | الأصول الرقمية | P S | — (separate from cash and from traditional investments — D-04) |
+| 1410-* | {asset} — {location}, e.g. BTC — Exchange, ETH — Hardware wallet | {الأصل} — {المكان} | * (not liquid by default; opt-in) | DIGITAL_ASSET |
 | 1500 | Personal Fixed Assets | الأصول الشخصية الثابتة | P | — |
 | 1510-* | Real Estate — {name} | عقار — {الاسم} | * | FIXED_ASSET |
 | 1520-* | Vehicles — {name} | مركبة — {الاسم} | * | FIXED_ASSET |
@@ -80,8 +81,10 @@ There are no period-closing entries. Personal books do not need them, and the in
 | 4300 | Investment Income | دخل الاستثمار | P S | |
 | 4310 | Dividends | أرباح موزعة | S | Cash returns |
 | 4320 | Interest Income | فوائد/عوائد دائنة | S | Cash returns |
-| 4330 | Realized Gains on Investments | أرباح محققة من الاستثمار | S | Only from a sale (W-09) |
-| 4400 | Realized FX Gains | أرباح فروقات عملة محققة | S | Only from settlement/conversion (W-15, W-16) |
+| 4330 | Realized Gains on Investments | أرباح محققة من الاستثمار | S | Only from a sale (W-10) |
+| 4331 | Realized Gains — Digital Assets | أرباح محققة — أصول رقمية | S | Sale, swap, spend, fee disposal (W-22…W-25) |
+| 4340 | Digital-Asset Rewards (staking, airdrops) | مكافآت الأصول الرقمية | S | Received in kind at fair value (W-26) |
+| 4400 | Realized FX Gains | أرباح فروقات عملة محققة | S | Only from settlement/conversion (W-14, W-15, W-26) |
 | 4500 | Gifts and Support Received | هدايا ومساعدات مستلمة | | |
 | 4900 | Other Income | إيرادات أخرى | | |
 
@@ -105,7 +108,9 @@ There are no period-closing entries. Personal books do not need them, and the in
 | 5900 | Financial Costs (P) | تكاليف مالية |
 | 5910 | Interest Expense | فوائد مدينة |
 | 5920 | Bank and Transfer Fees | رسوم مصرفية وتحويل |
+| 5925 | Network (gas) Fees | رسوم الشبكة (الغاز) |
 | 5930 | Realized Losses on Investments (S) | خسائر محققة من الاستثمار |
+| 5931 | Realized Losses — Digital Assets (S) | خسائر محققة — أصول رقمية |
 | 5940 | Realized FX Losses (S) | خسائر فروقات عملة محققة |
 | 5950 | Bad Debts Written Off | ديون معدومة |
 | 5990 | Other Expenses | مصروفات أخرى |
@@ -114,7 +119,16 @@ There are no period-closing entries. Personal books do not need them, and the in
 
 ## 3. Currency seed
 
-Seeded active: **IQD** (exponent 3 per ISO 4217), **USD** (2), **EUR** (2). Others are available to activate: SAR, AED, KWD (3), JOD (3), TRY, IRR, GBP, and more.
+**Fiat currencies (D-04, accepted 2026-12-14):**
+
+- Seeded active: **IQD** (exponent 3 per ISO 4217) and **USD** (2).
+- Available to activate: EUR, SAR, AED, KWD (3), JOD (3), TRY, IRR, GBP, and more.
+
+**Digital assets** (separate catalogue `asset`, see `13_…`):
+
+- Seeded active: **BTC** (8 decimals) and **ETH** (18).
+- Available: USDT (6 by default), plus user-defined tokens (0–18 decimals).
+- Digital assets are never used as a transaction or book currency.
 
 - The **storage exponent** follows ISO 4217 and is locked after first use.
 - The **display decimals** are a separate user preference. For example, IQD is stored with 3 decimals (fils) but displayed with 0 by default, because fils are not used in practice.
@@ -145,6 +159,11 @@ The posting engine refuses entries whose `kind` touches an account subtype outsi
 | INVEST_BUY | INVESTMENT | CASH, BANK, WALLET |
 | INVEST_SELL | CASH, BANK, WALLET; loss 5930 | INVESTMENT; gain 4330 |
 | INVEST_INCOME | CASH, BANK, WALLET | 4310, 4320 |
+| DIGITAL_BUY / DIGITAL_SELL | DIGITAL_ASSET ; CASH/BANK/WALLET + 5931 | CASH/BANK/WALLET ; DIGITAL_ASSET + 4331 |
+| DIGITAL_SWAP | DIGITAL_ASSET (received) ; 5931 | DIGITAL_ASSET (given) ; 4331 |
+| DIGITAL_TRANSFER (own wallets) | DIGITAL_ASSET (same asset) ; 5925 fee ; 5931 | DIGITAL_ASSET (same asset) ; 4331 — **no income/expense on the moved quantity** |
+| DIGITAL_SPEND | Expense ; 5931 | DIGITAL_ASSET ; 4331 |
+| DIGITAL_RECEIVE | DIGITAL_ASSET | 4340 / Income / RECEIVABLE_EMPLOYMENT (settlement) ; 4400 |
 | DEBT_BORROW / DEBT_REPAY | CASH/BANK/WALLET ; LOAN_PAYABLE + 5910 | LOAN_PAYABLE ; CASH/BANK/WALLET |
 | DEBT_LEND / DEBT_COLLECT / DEBT_WRITEOFF | RECEIVABLE_LOAN ; CASH/BANK/WALLET ; 5950 | CASH/BANK/WALLET ; RECEIVABLE_LOAN ; RECEIVABLE_LOAN |
 | FX_CONVERSION | CASH/BANK/WALLET (currency A); 5940 | CASH/BANK/WALLET (currency B); 4400 |

@@ -6,7 +6,8 @@ Version 1.0 — Approved Product Decisions
 > authoritative requirements source for `REQUIREMENTS_TRACEABILITY.md`.
 > This document supplements and overrides conflicting UI, security, accounting,
 > and architecture decisions in the original MAHDI FINANCE master prompt.
-> **The original master prompt is not present in this repository** — see
+> **The original master prompt is not present in this repository.** The file
+> `MASTER_PROMPT.md` added on 2026-12-14 contains this same addendum text — see
 > `docs/spec/README.md`.
 
 The following requirements are mandatory.

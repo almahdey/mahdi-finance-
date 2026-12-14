@@ -44,8 +44,10 @@ flowchart LR
 │ HEADER (CBOR or JSON; plaintext, authenticated as AAD)         │
 │   archive_id (UUID) · created_at (UTC) · app_version           │
 │   schema_version · lineage_id · install_id · data_generation   │
-│   kdf: {alg:"HKDF-SHA256", salt: lineage_id}                   │
 │   wrapped_file_key: AES-256-GCM(BMK, file_key) + nonce         │
+│   recovery_slots[]: one per enabled method (D-03, 14_…)        │
+│     {method, kdf params + salt, AES-GCM(KEK_method, BMK)}      │
+│     (Block Store holds the BMK itself → no slot needed)        │
 │   chunk_size (65536)                                           │
 │   → contains NO amounts, names, counts or balances             │
 ├────────────────────────────────────────────────────────────────┤
@@ -112,7 +114,7 @@ flowchart LR
 ### 5.1 Restore preview (§5)
 
 1. Pick a source: a Drive version (download to staging) or a file (SAF open).
-2. Read the header (plaintext). Ask for the Recovery Key if the BMK is not available locally (new device) → derive BMK → unwrap file_key → decrypt the **manifest** only.
+2. Read the header (plaintext). If the BMK is not available locally (new device), obtain it from the first recovery method that works: Block Store automatically, if enabled; otherwise the backup password or Recovery Key opens its slot (`14_…` §5). Then unwrap file_key and decrypt the **manifest** only.
 3. Show (S-71): backup date, app/schema version, origin device, record counts, date range of entries, net worth (book) at backup time, and the **conflict analysis** (§5.2).
 
 ### 5.2 Conflict detection (§5 "never overwrite a newer local database silently")
@@ -164,22 +166,26 @@ sequenceDiagram
   2. **Reports as PDF/CSV** — plaintext by nature; a warning dialog says so.
 - Alternative if preferred: add the `drive.file` scope and upload into a visible "MAHDI FINANCE" folder. Not recommended, because it adds OAuth surface for no functional gain.
 
-## 7. Backup-key recovery and loss scenarios (§5 "document")
+## 7. Backup-key recovery and loss scenarios (§5 "document") — revised for D-03
+
+"Recovery method" = whichever methods the owner enables per D-03 (`14_…`). The recommended Option B has two: backup password (M2) and Block Store (M3), plus an optional Recovery Key (M1).
 
 | # | Situation | Outcome | User action |
 |---|---|---|---|
-| K1 | Phone lost; user has the Recovery Key and the Google account | **Full recovery** to the last verified backup | Install → "Restore from Drive" → sign in → enter Recovery Key → choose version |
-| K2 | Phone lost; Recovery Key lost | **Backups are unrecoverable.** No backdoor exists by design. | — (prevented by the one-time display + verification step and periodic reminders) |
-| K3 | Forgot PIN; biometric still works | No data loss | Unlock with biometric → Security → set new PIN |
-| K4 | Forgot PIN; no biometric; has RK + backup | Data since the last backup is lost | Clear app data → restore with RK |
-| K5 | Forgot PIN; no biometric; no backup | **Local data unrecoverable** (by design) | — |
-| K6 | Recovery Key exposed | Old archives readable by the holder of the key | Rotate RK → new backup → delete old Drive archives (offered) |
+| K1 | Phone lost; new phone restored with Google restore using the old screen lock; M3 enabled | **Full recovery, nothing to type** (if M3 is verified to work on the device path used) | Install → "Restore from Drive" → choose version |
+| K1b | Phone lost; M3 unavailable (new phone "set up as new", Smart Switch, or M3 off); user knows the backup password or has the Recovery Key | **Full recovery** to the last verified backup | Install → "Restore from Drive" → enter password/key → choose version |
+| K2 | Phone lost **and** no enabled method works (password forgotten, key lost, M3 unavailable) | **Backups unrecoverable.** No backdoor exists by design. | — (mitigated by two independent methods and the optional 6-monthly password check) |
+| K3 | Forgot app PIN; biometric still works | No data loss | Unlock with biometric → Security → set new PIN |
+| K4 | Forgot app PIN; no biometric; a recovery method works | Data since the last backup is lost | Clear app data → restore (K1/K1b) |
+| K5 | Forgot app PIN; no biometric; no backup | **Local data unrecoverable** (by design) | — |
+| K6 | A recovery secret is exposed (password or key leaked) | Archives readable by whoever holds it plus Google access | Change that method → re-wrap retained archives (offered) → optionally rotate the BMK |
 | K7 | Google account inaccessible | Local data intact; Drive backups inaccessible | Connect another account; export `.mfbk` files manually as a second copy |
-| K8 | Device factory reset or Keystore wiped | Local DB unrecoverable (device keys gone) | Restore with RK (K1) |
+| K8 | Device factory reset or Keystore wiped | Local DB unrecoverable (device keys gone) | Restore (K1/K1b) |
 | K9 | Archive corrupted/tampered | Detected (GCM). Live data untouched. | Choose another version |
-| K10 | App uninstalled | Local data deleted by Android; Drive appData archives remain (until the app's Drive data is deleted by the user) | Reinstall → K1 |
+| K10 | App uninstalled | Local data deleted by Android; Drive appData archives remain (until the app's Drive data is deleted by the user) | Reinstall → K1/K1b |
+| K11 | Thief knows the old screen lock and gets into the Google account (M3 enabled) | Thief could restore and read backups **without the app PIN** | Owner question Q-02; mitigated by theft-protection settings and by changing the Google password promptly |
 
-The Recovery Key is shown once, with a 2-group re-entry check, and "Save as file/print" (through SAF). The app reminds the user if no verified backup exists for 30 days.
+The app reminds the user if no verified backup exists for 30 days, and warns if fewer than two recovery methods are enabled.
 
 ## 8. Integrity checks summary (§5)
 

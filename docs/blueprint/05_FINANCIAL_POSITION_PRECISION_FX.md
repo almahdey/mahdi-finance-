@@ -13,7 +13,7 @@ Market value MV per account kind, at as-of date t, in reporting currency:
 | Account kind | MV(t) |
 |---|---|
 | Monetary (cash, bank, wallet, receivables, deposits, all liabilities) | balance_in_own_currency × rate(ccy→reporting, ≤ t) |
-| Investment holdings | Σ remaining quantity × price(≤ t) × rate(price ccy→reporting, ≤ t). With no price on record: **cost**, flagged "valued at cost" |
+| Investment holdings and **digital assets** | Σ remaining quantity × price(≤ t) × rate(price ccy→reporting, ≤ t). Digital assets use timestamped prices: current = latest SPOT/TRADE (stale after 24 h, flagged); historical = DAILY_CLOSE (`13_…` §3). With no price on record: **cost**, flagged "valued at cost" |
 | Personal fixed assets | Latest manual valuation ≤ t; otherwise cost, flagged |
 
 Displayed with its decomposition (INV-12):
@@ -36,7 +36,7 @@ AvailableCash(t) = LiquidBalances(t) − ActiveAllocations(t) − NearTermCommit
 
 | Term | Rule | User setting |
 |---|---|---|
-| LiquidBalances | Σ MV of accounts with `is_liquid = 1` and `is_restricted = 0`. Default liquid: CASH, BANK, WALLET. Excluded: TERM_DEPOSIT, investments, receivables. | Toggle per account |
+| LiquidBalances | Σ MV of accounts with `is_liquid = 1` and `is_restricted = 0`. Default liquid: CASH, BANK, WALLET (fiat only). Excluded: TERM_DEPOSIT, investments, receivables, and **digital assets** (opt-in per account, counted only with a non-stale price; `13_…` §5). | Toggle per account |
 | ActiveAllocations | Σ allocations with `released_at IS NULL`, converted at rate(t) | — |
 | NearTermCommitments | Σ of the items below, converted at rate(t) | Horizon H: 7 / 14 / **30 (default)** days / end of month |
 | ↳ Scheduled outflows | PENDING occurrences with `is_inflow = 0` and due date ≤ t + H, **including overdue** | — |
@@ -104,6 +104,7 @@ These assumptions are editable and stored in `forecast_assumption`.
 
 | Rule | Implementation |
 |---|---|
+| Digital-asset quantities | `AssetQuantity(atomic: BigInteger, asset)` stored as an integer string of atomic units (BTC 8, ETH 18 decimals). It is a separate type from `Money`. See `13_…` §2. |
 | No Float/Double for money | `Money(amountMinor: Long, currency: CurrencyCode)`. Detekt rule forbids `Float`, `Double`, `toFloat()`, `toDouble()` and `kotlin.math` in `:core:money`, `:core:ledger`, `:core:reporting`, `:core:data`. A CI grep double-checks. The only allowed boundary is the chart adapter in `:core:designsystem`, which converts already-computed values to `Float` for pixel positions. Those values are never fed back or stored. |
 | Exact arithmetic | Long addition/subtraction uses `Math.addExact` (overflow throws). Multiplication by rates/quantities goes through `BigDecimal` with an explicit `MathContext.DECIMAL128` and an explicit final scale. |
 | Currency-specific precision | `currency.exponent` (ISO 4217: IQD 3, KWD 3, USD 2, JPY 0). Immutable once used. Display decimals are a separate preference. |
@@ -122,6 +123,6 @@ These assumptions are editable and stored in `forecast_assumption`.
 | User-defined base currency | Book currency chosen at onboarding. Reporting currency can be switched at any time (translation only). Changing the book currency is a guarded re-translation using **historical** rates per line date (`03_…` §4). |
 | Rate lookup rule | rate(ccy, d) = the latest rate with `rate_date ≤ d`. If the gap exceeds a staleness threshold (default 7 days), the result is flagged in the UI. If no rate exists, the metric is shown as incomplete. |
 | Rate direction | Stored as "1 unit of quote currency = `rate` units of base currency", for example base IQD, quote USD, rate 1310. Inverse rates are derived with BigDecimal at 20-digit precision and are never stored. |
-| Online rate sources | **Not in v1.** All rates are manual or captured from transactions, which matches offline-first. An optional import (CSV) is planned; any online feed would be opt-in and documented in privacy settings. |
+| Online rate sources | **Default: none.** Rates are manual or captured from transactions, which matches offline-first. CSV import is planned. An optional, **opt-in** online feed for FX rates and asset prices (D-14, provider undecided — Q-05) sends only public symbols and is documented in privacy settings. |
 
 **Clarification — valuation vs. history:** valuing a USD balance at today's rate for Net Worth is **not** a recalculation of history. The transaction keeps its original book value (shown in the income statement and journal). The current balance is *valued* at the as-of rate, and the difference is reported as unrealized FX. If foreign holdings were never revalued, Net Worth would be wrong whenever rates move, so both views are kept, clearly labelled.
