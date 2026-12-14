@@ -23,7 +23,7 @@ tasks.test {
     useJUnitPlatform()
     systemProperty(
         "mahdi.vectors",
-        rootProject.layout.projectDirectory.file("docs/blueprint/vectors/money_fx_v1.json").asFile.absolutePath,
+        rootProject.layout.projectDirectory.file("../docs/blueprint/vectors/money_fx_v1.json").asFile.absolutePath,
     )
     testLogging { events("failed"); showStandardStreams = false; exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }

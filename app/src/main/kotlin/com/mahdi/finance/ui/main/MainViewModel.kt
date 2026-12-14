@@ -1,0 +1,159 @@
+package com.mahdi.finance.ui.main
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.mahdi.finance.Prefs
+import com.mahdi.finance.data.LedgerService
+import com.mahdi.finance.data.TxnForm
+import com.mahdi.finance.data.db.AccountEntity
+import com.mahdi.finance.data.db.AllocationEntity
+import com.mahdi.finance.data.db.AssetEntity
+import com.mahdi.finance.data.db.AssetPriceEntity
+import com.mahdi.finance.data.db.BudgetEntity
+import com.mahdi.finance.data.db.CounterpartyEntity
+import com.mahdi.finance.data.db.CurrencyEntity
+import com.mahdi.finance.data.db.DebtEntity
+import com.mahdi.finance.data.db.FxRateEntity
+import com.mahdi.finance.data.db.GoalEntity
+import com.mahdi.finance.data.db.IncomeAdvanceEntity
+import com.mahdi.finance.data.db.InvestmentLotEntity
+import com.mahdi.finance.data.db.MahdiDatabase
+import com.mahdi.finance.data.db.WorkSessionEntity
+import com.mahdi.finance.data.toLedger
+import com.mahdi.finance.ledger.AccountPosition
+import com.mahdi.finance.ledger.AccountSubtype
+import com.mahdi.finance.ledger.AvailableCash
+import com.mahdi.finance.ledger.Balance
+import com.mahdi.finance.ledger.LedgerException
+import com.mahdi.finance.ledger.NetWorth
+import com.mahdi.finance.ledger.PositionCalculator
+import com.mahdi.finance.money.CurrencyUnit
+import com.mahdi.finance.money.Money
+import com.mahdi.finance.money.MoneyException
+import com.mahdi.finance.money.Rate
+import com.mahdi.finance.security.SessionManager
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+/** Everything the screens need, derived from the database (dashboard rule 06 §2.1). */
+data class LedgerUi(
+    val ready: Boolean = false,
+    val book: CurrencyUnit = CurrencyUnit.IQD,
+    val accounts: List<AccountEntity> = emptyList(),
+    val balances: Map<Long, Balance> = emptyMap(),
+    val rates: Map<String, FxRateEntity> = emptyMap(),
+    val currencies: List<CurrencyEntity> = emptyList(),
+    val counterparties: List<CounterpartyEntity> = emptyList(),
+    val allocations: List<AllocationEntity> = emptyList(),
+    val advances: List<IncomeAdvanceEntity> = emptyList(),
+) {
+    val byId: Map<Long, AccountEntity> by lazy { accounts.associateBy { it.id } }
+    val units: Map<String, CurrencyUnit> by lazy { currencies.associate { it.code to CurrencyUnit(it.code, it.exponent) } }
+    val rateMap: Map<String, Rate> by lazy { rates.mapValues { Rate.parse(it.value.rate) } }
+
+    fun unit(code: String?): CurrencyUnit = units[code ?: book.code] ?: runCatching { CurrencyUnit.of(code ?: book.code) }.getOrDefault(book)
+    fun balance(id: Long): Balance = balances[id] ?: Balance.ZERO
+    fun ccy(a: AccountEntity): CurrencyUnit = unit(a.currencyCode ?: book.code)
+
+    val positions: List<AccountPosition> by lazy { accounts.map { AccountPosition(it.toLedger(), balance(it.id)) } }
+
+    /** Money-holding accounts the user picks in forms (cash, bank, wallet, card). */
+    val moneyAccounts: List<AccountEntity> by lazy {
+        accounts.filter { !it.archived && it.subtype in setOf("CASH", "BANK", "WALLET", "CREDIT_CARD", "TERM_DEPOSIT") }
+    }
+    val payAccounts: List<AccountEntity> by lazy { moneyAccounts.filter { it.subtype != "TERM_DEPOSIT" } }
+    val cashLike: List<AccountEntity> by lazy { moneyAccounts.filter { it.subtype in setOf("CASH", "BANK", "WALLET") } }
+    val expenseCategories: List<AccountEntity> by lazy {
+        accounts.filter { it.type == "EXPENSE" && !it.isPlaceholder && !it.archived && it.code !in setOf("5930", "5940", "5950", "5910") }
+    }
+    val incomeCategories: List<AccountEntity> by lazy {
+        accounts.filter { it.type == "INCOME" && !it.isPlaceholder && !it.archived && !it.code.startsWith("4110") && it.code !in setOf("4330", "4400", "4310", "4320") }
+    }
+
+    val allocatedBook: Long by lazy {
+        allocations.fold(0L) { acc, a ->
+            val v = if (a.currencyCode == book.code) a.amountMinor
+            else rateMap[a.currencyCode]?.let { Money.convert(a.amountMinor, unit(a.currencyCode), book, it) } ?: 0L
+            Money.add(acc, v)
+        }
+    }
+
+    /** Outstanding advances flagged REPAY_CASH count as near-term commitments (05 §2). */
+    val cashRepayAdvances: Long by lazy {
+        val byCp = advances.filter { it.settlementMethod == "REPAY_CASH" }.map { it.counterpartyId }.toSet()
+        accounts.filter { it.subtype == AccountSubtype.ADVANCE_LIABILITY.name && it.counterpartyId in byCp }
+            .sumOf { a ->
+                val owed = -balance(a.id).amountMinor
+                if (owed <= 0) 0L
+                else if (a.currencyCode == book.code) owed
+                else rateMap[a.currencyCode]?.let { Money.convert(owed, unit(a.currencyCode), book, it) } ?: -balance(a.id).bookMinor
+            }
+    }
+
+    val netWorth: NetWorth by lazy { PositionCalculator.netWorth(positions, book, rateMap) }
+    val availableCash: AvailableCash by lazy {
+        PositionCalculator.availableCash(positions, book, rateMap, allocatedBook, 0, cashRepayAdvances)
+    }
+
+    fun name(a: AccountEntity?, arabic: Boolean): String = when {
+        a == null -> ""
+        arabic -> a.nameAr
+        else -> a.nameEn
+    }
+}
+
+class MainViewModel(private val session: SessionManager, val prefs: Prefs) : ViewModel() {
+    val db: MahdiDatabase = session.requireDb()
+    val service: LedgerService = session.ledger()
+    private val book = CurrencyUnit.of(prefs.book)
+
+    private val base = combine(db.accounts().all(), db.ledger().balances(), db.ref().latestRates(), db.ref().currencies()) { a, b, r, c ->
+        LedgerUi(
+            ready = true,
+            book = c.firstOrNull { it.code == book.code }?.let { CurrencyUnit(it.code, it.exponent) } ?: book,
+            accounts = a,
+            balances = b.associate { it.accountId to Balance(it.amount, it.book) },
+            rates = r.associateBy { it.quoteCode },
+            currencies = c,
+        )
+    }
+
+    val ui: StateFlow<LedgerUi> = combine(base, db.accounts().counterparties(), db.plan().activeAllocations(), db.work().advances()) { u, cp, al, adv ->
+        u.copy(counterparties = cp, allocations = al, advances = adv)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, LedgerUi())
+
+    val sessions: StateFlow<List<WorkSessionEntity>> = db.work().sessions().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val debts: StateFlow<List<DebtEntity>> = db.work().debts().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val goals: StateFlow<List<GoalEntity>> = db.plan().goals().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val budgets: StateFlow<List<BudgetEntity>> = db.plan().budgets().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val assets: StateFlow<List<AssetEntity>> = db.plan().assets().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val lots: StateFlow<List<InvestmentLotEntity>> = db.plan().allLots().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    val prices: StateFlow<List<AssetPriceEntity>> = db.plan().latestPrices().stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    /** Runs a write; maps engine errors to a code the UI localizes. Never auto-retries. */
+    fun write(onDone: () -> Unit = {}, onError: (String) -> Unit = {}, block: suspend LedgerService.() -> Unit) {
+        viewModelScope.launch {
+            try {
+                service.block()
+                onDone()
+            } catch (e: LedgerException) {
+                onError(e.code.name)
+            } catch (e: MoneyException) {
+                onError(e.error.name)
+            } catch (e: IllegalArgumentException) {
+                onError("INVALID")
+            } catch (e: android.database.SQLException) {
+                onError(e.message?.substringBefore(" (")?.takeIf { it.startsWith("LEDGER") } ?: "DB")
+            }
+        }
+    }
+
+    fun save(form: TxnForm, txnId: Long?, onDone: () -> Unit, onError: (String) -> Unit) =
+        write(onDone, onError) { if (txnId == null) create(form) else edit(txnId, form) }
+
+    fun today(): String = LocalDate.now().toString()
+}

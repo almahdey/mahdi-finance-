@@ -28,15 +28,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "mahdi-finance"
 
-include(":core:money")
-include(":core:ledger")
-
-// The Android module needs the Android SDK and Google Maven. It is included when an SDK
-// is configured (CI), or explicitly with -Pmahdi.android=true; pure-JVM modules build anywhere.
-val sdkConfigured = System.getenv("ANDROID_HOME") != null ||
-    System.getenv("ANDROID_SDK_ROOT") != null ||
-    file("local.properties").let { it.exists() && it.readText().contains("sdk.dir") }
-val androidFlag = providers.gradleProperty("mahdi.android").orNull
-if (androidFlag?.toBoolean() ?: sdkConfigured) {
-    include(":app")
-}
+includeBuild("core")
+include(":app")
