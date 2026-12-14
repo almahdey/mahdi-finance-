@@ -132,6 +132,15 @@ class BackupDeviceTest {
         }
     }
 
+    /** TBK-12: no account name, table name or SQLite header appears anywhere in the archive. */
+    private suspend fun assertNoPlaintext(bytes: ByteArray) {
+        val text = String(bytes, Charsets.ISO_8859_1) // byte-for-byte, so a UTF-8 needle maps 1:1
+        val names = session.requireDb().accounts().allNow().flatMap { listOf(it.nameEn, it.nameAr) }
+        for (needle in names + listOf("SQLite format 3", "journal_entry", "journal_line", "book_currency", "750000")) {
+            assertFalse("archive contains '$needle'", text.contains(String(needle.toByteArray(Charsets.UTF_8), Charsets.ISO_8859_1)))
+        }
+    }
+
     @Test
     fun exportRestoreUndoWithProductionKdf() = runBlocking<Unit> {
         session.open(dek())
@@ -145,6 +154,7 @@ class BackupDeviceTest {
         backup.export(uri, "test")
         val atExport = summary()
         assertEquals(750_000L, balance(cash))
+        assertNoPlaintext(archive.readBytes())
 
         // Later local change: the archive is now older than the local book (case C2).
         session.ledger().create(ExpenseForm(food, cash, 1_000, null, day))
