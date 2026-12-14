@@ -18,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.test.espresso.Espresso.closeSoftKeyboard
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mahdi.finance.ledger.ChartOfAccounts.Template
 import com.mahdi.finance.security.LockState
@@ -92,7 +93,7 @@ class FormFlowTest {
 
     /** Every window (screen, dialogs, sheets) and the ledger balances, for a failure message. */
     private fun dump(): String {
-        val screen = runCatching { rule.onAllNodes(isRoot()).printToString() }.getOrElse { "(no tree: $it)" }
+        val screen = runCatching { rule.onAllNodes(isRoot()).printToString(maxDepth = Int.MAX_VALUE) }.getOrElse { "(no tree: $it)" }
         val ledger = runBlocking {
             val db = app().session.requireDb()
             val names = db.accounts().allNow().associate { it.id to it.nameEn }
@@ -118,9 +119,21 @@ class FormFlowTest {
         rule.waitUntilAtLeastOneExists(hasText(item) and !hasAnyAncestor(isDialog()), 5_000) // the field shows it
     }
 
+    /**
+     * Taps Save once the keyboard is down: a tap while the keyboard slides back in (focus returns
+     * to the amount field after a picker closes) can land on a moving layout. A tap is repeated
+     * only while nothing was posted and the form is still open, so nothing can post twice.
+     */
     private fun save(what: String, expect: () -> Boolean) = step("save $what") {
-        rule.onNodeWithText("Save").performScrollTo().performClick()
-        rule.waitUntil(15_000) { expect() }
+        for (attempt in 1..3) {
+            closeSoftKeyboard()
+            rule.waitForIdle()
+            rule.onNodeWithText("Save").performScrollTo().performClick()
+            val posted = runCatching { rule.waitUntil(8_000) { expect() } }.isSuccess
+            if (posted) break
+            check(attempt < 3) { "nothing posted after 3 taps" }
+            check(rule.onAllNodesWithText("Save").fetchSemanticsNodes().isNotEmpty()) { "form closed without posting" }
+        }
         waitFor("Net worth", 15_000) // the form closed
     }
 
