@@ -211,7 +211,8 @@ jobs:
 
   cross-device:
     # TBK-18: the archive exported on the API 36 emulator is restored on a separate, fresh
-    # API 37 emulator that shares nothing with it but the file and the passphrase.
+    # emulator (API 37 when an image is published) that shares nothing with it but the file
+    # and the passphrase.
     needs: device-tests
     # Runs whenever the export step produced an archive, even if another device test failed.
     if: ${{ !cancelled() }}
@@ -244,10 +245,21 @@ jobs:
           name: tbk18-${{ github.run_number }}
           path: tbk18
 
-      - name: Restore on a fresh API 37 emulator
+      - name: Pick an API 37 system image (API 36 if none is published)
+        id: pick
+        run: |
+          imgs=$("$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list 2>/dev/null | grep -oE 'system-images;android-37[^;]*;google_apis;x86_64' | sort -u || true)
+          echo "$imgs"
+          img=$(echo "$imgs" | grep -E 'android-37(\.0)?;' | head -1 || true)
+          [ -z "$img" ] && img=$(echo "$imgs" | head -1)
+          if [ -n "$img" ]; then api=$(echo "$img" | cut -d';' -f2 | sed 's/^android-//'); else api=36; fi
+          echo "restore device: API $api"
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+
+      - name: Restore on a fresh emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 37
+          api-level: ${{ steps.pick.outputs.api }}
           target: google_apis
           arch: x86_64
           disable-animations: true
@@ -263,6 +275,7 @@ jobs:
       - name: TBK-18 result
         if: always()
         run: |
+          echo "export device: API 36; restore device: API ${{ steps.pick.outputs.api }}"
           echo "archive sha256: $(sha256sum tbk18/tbk18.mfbk | cut -c1-64)"
           tail -40 tbk18-import.txt || true
           cat tbk18-result.txt || true
