@@ -47,6 +47,7 @@ import com.mahdi.finance.backup.BackupError
 import com.mahdi.finance.backup.BackupException
 import com.mahdi.finance.backup.Passphrase
 import com.mahdi.finance.data.backup.BackupService
+import com.mahdi.finance.data.backup.KdfSeries
 import com.mahdi.finance.data.backup.RestoreCase
 import com.mahdi.finance.data.backup.RestoreFailed
 import com.mahdi.finance.data.backup.StagedRestore
@@ -75,6 +76,7 @@ private fun backupError(t: Throwable): String = stringResource(
         }
         is RestoreFailed -> when (t.reason) {
             "CONFIRM_MISMATCH" -> R.string.bk_err_confirm
+            "WEAK_PASSPHRASE" -> R.string.bk_err_weak
             "WRITE" -> R.string.bk_err_write
             "READ" -> R.string.bk_err_read
             "SCHEMA" -> R.string.bk_err_newer
@@ -105,6 +107,8 @@ fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
     var restoreUri by remember { mutableStateOf<Uri?>(null) }
     var staged by remember { mutableStateOf<StagedRestore?>(null) }
     var confirmUndo by remember { mutableStateOf(false) }
+    var benchRun by remember { mutableIntStateOf(0) }
+    var bench by remember { mutableStateOf<Pair<KdfSeries, KdfSeries>?>(null) }
 
     LaunchedEffect(refresh) {
         vm.read {
@@ -217,7 +221,44 @@ fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
                     }) { Text(stringResource(R.string.bk_restore_button)) }
                 }
 
+                MfCard {
+                    Text(stringResource(R.string.bk_bench_title), style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.bk_bench_body), color = Mf.textSecondary)
+                    Spacer(Modifier.height(8.dp))
+                    if (working == R.string.bk_working_bench) {
+                        Text(stringResource(R.string.bk_bench_progress, Fmt.digits(benchRun.toString()), Fmt.digits("20")))
+                    }
+                    bench?.let { (native, fallback) ->
+                        val lines = listOf(
+                            seriesLine(native, R.string.bk_bench_native, R.string.bk_bench_native_failed),
+                            seriesLine(fallback, R.string.bk_bench_fallback, R.string.bk_bench_fallback_failed),
+                        )
+                        lines.forEach { Text(it, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall) }
+                        val copiedText = stringResource(R.string.bk_bench_copied)
+                        TextButton(onClick = {
+                            val report = buildString {
+                                appendLine("MAHDI FINANCE ${BuildConfig.VERSION_NAME} KDF benchmark (Argon2id 256 MiB, t=4, p=1)")
+                                appendLine("${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android API ${android.os.Build.VERSION.SDK_INT}")
+                                appendLine("native ms: ${native.millis.joinToString(" ")} | median ${native.median} | p90 ${native.p90}${native.error?.let { " | $it" } ?: ""}")
+                                append("bouncycastle ms: ${fallback.millis.joinToString(" ")} | median ${fallback.median} | p90 ${fallback.p90}${fallback.error?.let { " | $it" } ?: ""}")
+                            }
+                            ctx.getSystemService(android.content.ClipboardManager::class.java)
+                                ?.setPrimaryClip(android.content.ClipData.newPlainText("benchmark", report))
+                            Toast.makeText(ctx, copiedText, Toast.LENGTH_SHORT).show()
+                        }) { Text(stringResource(R.string.bk_bench_copy)) }
+                    }
+                    OutlinedButton(enabled = working == null, onClick = {
+                        bench = null
+                        benchRun = 0
+                        launchTask(R.string.bk_working_bench) {
+                            bench = svc.benchmarkKdf(10) { n -> scope.launch { benchRun = n } }
+                        }
+                    }) { Text(stringResource(R.string.bk_bench_button)) }
+                }
+
                 Text(stringResource(R.string.bk_wordlist_credit), color = Mf.textSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(stringResource(R.string.bk_common_credit), color = Mf.textSecondary, style = MaterialTheme.typography.bodySmall)
 
                 if (undoAvailable) {
                     MfCard {
@@ -274,6 +315,14 @@ fun BackupScreen(vm: MainViewModel, nav: NavHostController) {
         )
     }
 }
+
+@Composable
+private fun seriesLine(s: KdfSeries, ok: Int, failed: Int): String =
+    if (s.error == null && s.median != null) {
+        stringResource(ok, Fmt.digits(s.median.toString()), Fmt.digits(s.p90.toString()), Fmt.digits(s.millis.size.toString()))
+    } else {
+        stringResource(failed, s.error ?: "-")
+    }
 
 @Composable
 private fun RestorePreview(st: StagedRestore, hide: Boolean, busy: Boolean, onCancel: () -> Unit, onRestore: () -> Unit) {
@@ -356,6 +405,9 @@ private fun PassphraseSetupDialog(busy: Boolean, onDismiss: () -> Unit, onSave: 
                     when (issue) {
                         Passphrase.Issue.TOO_SHORT -> Text(stringResource(R.string.bk_custom_short), color = Mf.negative, style = MaterialTheme.typography.bodySmall)
                         Passphrase.Issue.LOW_VARIETY -> Text(stringResource(R.string.bk_custom_variety), color = Mf.negative, style = MaterialTheme.typography.bodySmall)
+                        Passphrase.Issue.DIGITS_ONLY -> Text(stringResource(R.string.bk_custom_digits), color = Mf.negative, style = MaterialTheme.typography.bodySmall)
+                        Passphrase.Issue.PATTERN -> Text(stringResource(R.string.bk_custom_pattern), color = Mf.negative, style = MaterialTheme.typography.bodySmall)
+                        Passphrase.Issue.COMMON -> Text(stringResource(R.string.bk_custom_common), color = Mf.negative, style = MaterialTheme.typography.bodySmall)
                         null -> Unit
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {

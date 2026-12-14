@@ -37,15 +37,29 @@
     <string name="biometric_unlock">Biometric unlock</string>
     <string name="bk_accounts">Accounts</string>
     <string name="bk_app_version">App version</string>
+    <string name="bk_bench_body">Times the backup key derivation on this phone (Argon2id 256 MiB, t=4): 10 runs with the native library, then 10 with the fallback. It takes one to three minutes; keep the app open. Nothing is saved.</string>
+    <string name="bk_bench_button">Run benchmark</string>
+    <string name="bk_bench_copied">Results copied.</string>
+    <string name="bk_bench_copy">Copy results</string>
+    <string name="bk_bench_fallback">Fallback (BouncyCastle): median %1$s ms · P90 %2$s ms · %3$s runs</string>
+    <string name="bk_bench_fallback_failed">Fallback (BouncyCastle): could not run (%1$s)</string>
+    <string name="bk_bench_native">Native (argon2kt): median %1$s ms · P90 %2$s ms · %3$s runs</string>
+    <string name="bk_bench_native_failed">Native (argon2kt): could not run (%1$s)</string>
+    <string name="bk_bench_progress">Run %1$s of %2$s…</string>
+    <string name="bk_bench_title">Key derivation benchmark</string>
     <string name="bk_case_c0">This phone has no entries yet. The backup will become your data.</string>
     <string name="bk_case_c1">This backup is identical to your current data. Nothing to restore.</string>
     <string name="bk_case_c2">Your current data is NEWER than this backup. Changes made after the backup will be lost.</string>
     <string name="bk_case_c3">This backup is newer than your current data.</string>
     <string name="bk_case_c4">This backup is a DIFFERENT financial book. Your current book will be replaced.</string>
+    <string name="bk_common_credit">Common-password list: from SecLists by Daniel Miessler, MIT licence.</string>
     <string name="bk_confirm_passphrase">Type the passphrase again to confirm</string>
     <string name="bk_created">Created</string>
     <string name="bk_custom">My own</string>
     <string name="bk_custom_ack">I understand the app cannot verify the strength of my own passphrase.</string>
+    <string name="bk_custom_common">This is a known common or leaked password.</string>
+    <string name="bk_custom_digits">Not only digits.</string>
+    <string name="bk_custom_pattern">Avoid alphabet or keyboard sequences.</string>
     <string name="bk_custom_short">At least 20 characters.</string>
     <string name="bk_custom_variety">Use more varied characters.</string>
     <string name="bk_device">Device</string>
@@ -60,6 +74,7 @@
     <string name="bk_err_not_backup">This file is not a MAHDI FINANCE backup. Nothing was changed.</string>
     <string name="bk_err_passphrase">Wrong passphrase. Nothing was changed.</string>
     <string name="bk_err_read">The selected file could not be read.</string>
+    <string name="bk_err_weak">This passphrase does not meet the rules for your own passphrase.</string>
     <string name="bk_err_write">The backup could not be saved to the chosen location.</string>
     <string name="bk_export">Export encrypted backup</string>
     <string name="bk_export_body">Saves a .mfbk file wherever you choose (Downloads, Google Drive, USB). Only your passphrase opens it.</string>
@@ -96,6 +111,7 @@
     <string name="bk_undo_done">Previous data put back.</string>
     <string name="bk_undo_title">Undo last restore</string>
     <string name="bk_wordlist_credit">Passphrase words: EFF Large Wordlist by the Electronic Frontier Foundation, CC BY 3.0 US.</string>
+    <string name="bk_working_bench">Measuring key derivation…</string>
     <string name="bk_working_check">Checking the backup (a few seconds)…</string>
     <string name="bk_working_export">Creating and verifying the encrypted backup…</string>
     <string name="bk_working_passphrase">Securing the passphrase (a few seconds)…</string>

@@ -88,6 +88,51 @@ class BackupDeviceTest {
     }
 
     @Test
+    fun fallbackMatchesNativeAtProductionParameters() {
+        // The slot's parameters are fixed, so the BouncyCastle fallback must manage 256 MiB too.
+        val pw = "lantern copper ribbon".toByteArray()
+        val salt = ByteArray(16) { (it * 7).toByte() }
+        val p = KdfParams.DEFAULT
+        val t0 = System.nanoTime()
+        val fallback = BouncyCastleArgon2id.derive(pw, salt, p.memoryKiB, p.iterations, p.parallelism, 32)
+        val ms = (System.nanoTime() - t0) / 1_000_000
+        println("BACKUP_KDF_FALLBACK_MS (256 MiB t=4, BouncyCastle, max heap ${Runtime.getRuntime().maxMemory() shr 20} MiB): $ms")
+        assertArrayEquals(fallback, NativeArgon2id.derive(pw, salt, p.memoryKiB, p.iterations, p.parallelism, 32))
+    }
+
+    @Test
+    fun weakCustomPassphraseIsRefusedByTheService() = runBlocking<Unit> {
+        session.open(dek())
+        session.ledger().seed("IQD")
+        val backup = BackupService(ctx, session, params = fast)
+        for (weak in listOf("12345678901234567890", "abcdefghijklmnopqrstuvwxyz", "worldwrestlingentertaiment")) {
+            try {
+                backup.setPassphrase(weak, weak, generated = false)
+                fail("accepted '$weak'")
+            } catch (e: com.mahdi.finance.data.backup.RestoreFailed) {
+                assertEquals("WEAK_PASSPHRASE", e.reason)
+            }
+        }
+        assertFalse(backup.hasPassphrase())
+        backup.setPassphrase("my cat sleeps on the warm modem", "my cat sleeps on the warm modem", generated = false)
+        assertTrue(backup.hasPassphrase())
+    }
+
+    @Test
+    fun kdfBenchmarkReportsBothSeries() = runBlocking<Unit> {
+        session.open(dek())
+        val runs = mutableListOf<Int>()
+        val (native, fallback) = BackupService(ctx, session, params = fast).benchmarkKdf(3) { runs += it }
+        assertEquals(listOf(1, 2, 3, 4, 5, 6), runs)
+        for (s in listOf(native, fallback)) {
+            assertEquals(null, s.error)
+            assertEquals(3, s.millis.size)
+            assertEquals(s.millis.sorted()[1], s.median)
+            assertEquals(s.millis.max(), s.p90)
+        }
+    }
+
+    @Test
     fun exportRestoreUndoWithProductionKdf() = runBlocking<Unit> {
         session.open(dek())
         session.ledger().seed("IQD")

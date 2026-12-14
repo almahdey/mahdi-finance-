@@ -36,15 +36,29 @@
     <string name="biometric_unlock">فتح القفل بالبصمة</string>
     <string name="bk_accounts">الحسابات</string>
     <string name="bk_app_version">إصدار التطبيق</string>
+    <string name="bk_bench_body">يقيس زمن اشتقاق مفتاح النسخ الاحتياطي على هذا الهاتف (Argon2id بذاكرة 256 MiB وt=4): 10 مرات بالمكتبة الأصلية ثم 10 بالبديل. يستغرق من دقيقة إلى ثلاث دقائق؛ أبقِ التطبيق مفتوحاً. لا يُحفظ أي شيء.</string>
+    <string name="bk_bench_button">تشغيل القياس</string>
+    <string name="bk_bench_copied">نُسخت النتائج.</string>
+    <string name="bk_bench_copy">نسخ النتائج</string>
+    <string name="bk_bench_fallback">البديلة (BouncyCastle): الوسيط %1$s ms · P90 %2$s ms · %3$s مرات</string>
+    <string name="bk_bench_fallback_failed">البديلة (BouncyCastle): تعذّر التشغيل (%1$s)</string>
+    <string name="bk_bench_native">الأصلية (argon2kt): الوسيط %1$s ms · P90 %2$s ms · %3$s مرات</string>
+    <string name="bk_bench_native_failed">الأصلية (argon2kt): تعذّر التشغيل (%1$s)</string>
+    <string name="bk_bench_progress">القياس %1$s من %2$s…</string>
+    <string name="bk_bench_title">قياس سرعة اشتقاق المفتاح</string>
     <string name="bk_case_c0">لا توجد قيود على هذا الهاتف بعد. ستصبح النسخة بياناتك.</string>
     <string name="bk_case_c1">هذه النسخة مطابقة لبياناتك الحالية. لا شيء للاستعادة.</string>
     <string name="bk_case_c2">بياناتك الحالية أحدث من هذه النسخة. ستُفقد التغييرات التي أُجريت بعدها.</string>
     <string name="bk_case_c3">هذه النسخة أحدث من بياناتك الحالية.</string>
     <string name="bk_case_c4">هذه النسخة دفتر مالي مختلف. سيُستبدل دفترك الحالي.</string>
+    <string name="bk_common_credit">قائمة كلمات المرور الشائعة: من SecLists لـ Daniel Miessler، برخصة MIT.</string>
     <string name="bk_confirm_passphrase">اكتب عبارة المرور مجدداً للتأكيد</string>
     <string name="bk_created">تاريخ الإنشاء</string>
     <string name="bk_custom">عبارتي الخاصة</string>
     <string name="bk_custom_ack">أفهم أن التطبيق لا يستطيع التحقق من قوة عبارتي الخاصة.</string>
+    <string name="bk_custom_common">هذه كلمة مرور شائعة أو مسرّبة معروفة.</string>
+    <string name="bk_custom_digits">لا تكتفِ بالأرقام.</string>
+    <string name="bk_custom_pattern">تجنّب تسلسل الحروف أو أزرار لوحة المفاتيح.</string>
     <string name="bk_custom_short">20 حرفاً على الأقل.</string>
     <string name="bk_custom_variety">استخدم أحرفاً أكثر تنوعاً.</string>
     <string name="bk_device">الجهاز</string>
@@ -59,6 +73,7 @@
     <string name="bk_err_not_backup">هذا الملف ليس نسخة احتياطية من MAHDI FINANCE. لم يتغير شيء.</string>
     <string name="bk_err_passphrase">عبارة المرور غير صحيحة. لم يتغير شيء.</string>
     <string name="bk_err_read">تعذّرت قراءة الملف المختار.</string>
+    <string name="bk_err_weak">عبارة المرور هذه لا تستوفي شروط العبارة الخاصة.</string>
     <string name="bk_err_write">تعذّر حفظ النسخة الاحتياطية في الموقع المختار.</string>
     <string name="bk_export">تصدير نسخة احتياطية مشفّرة</string>
     <string name="bk_export_body">يحفظ ملف .mfbk في المكان الذي تختاره (التنزيلات، Google Drive، USB). لا تفتحه إلا عبارة مرورك.</string>
@@ -95,6 +110,7 @@
     <string name="bk_undo_done">أُعيدت البيانات السابقة.</string>
     <string name="bk_undo_title">التراجع عن آخر استعادة</string>
     <string name="bk_wordlist_credit">كلمات العبارات: قائمة EFF الكبيرة من مؤسسة Electronic Frontier Foundation، برخصة CC BY 3.0 US.</string>
+    <string name="bk_working_bench">جارٍ قياس اشتقاق المفتاح…</string>
     <string name="bk_working_check">جارٍ فحص النسخة (بضع ثوانٍ)…</string>
     <string name="bk_working_export">جارٍ إنشاء النسخة المشفّرة والتحقق منها…</string>
     <string name="bk_working_passphrase">جارٍ تأمين عبارة المرور (بضع ثوانٍ)…</string>

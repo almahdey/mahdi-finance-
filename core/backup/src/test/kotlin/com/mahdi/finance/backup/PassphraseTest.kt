@@ -61,7 +61,24 @@ class PassphraseTest {
     @Test
     fun customPassphraseRules() {
         assertEquals(Passphrase.Issue.TOO_SHORT, Passphrase.checkCustom("short phrase"))
+        assertEquals(Passphrase.Issue.DIGITS_ONLY, Passphrase.checkCustom("12345 67890 12345 67890"))
+        assertEquals(Passphrase.Issue.DIGITS_ONLY, Passphrase.checkCustom("٣٨٤٧٢٩١٠٥٦٣٨٤٧٢٩١٠٥٦"))
         assertEquals(Passphrase.Issue.LOW_VARIETY, Passphrase.checkCustom("aaaa bbbb aaaa bbbb aaaa"))
+        assertEquals(Passphrase.Issue.PATTERN, Passphrase.checkCustom("abcdefghijklmnopqrstuvwxyz"))
+        assertEquals(Passphrase.Issue.PATTERN, Passphrase.checkCustom("zyxwvutsrqponmlkjihgfedcba"))
+        assertEquals(Passphrase.Issue.PATTERN, Passphrase.checkCustom("QWERTYUIOP asdfghjkl zxcvbnm"))
+        assertEquals(Passphrase.Issue.COMMON, Passphrase.checkCustom("worldwrestlingentertaiment"))
+        assertEquals(Passphrase.Issue.COMMON, Passphrase.checkCustom("World Wrestling Entertaiment"))
         assertNull(Passphrase.checkCustom("river lantern copper nine"))
+        assertNull(Passphrase.checkCustom("my cat sleeps on the warm modem"))
+    }
+
+    @Test
+    fun commonPasswordListIsPinnedAndNormalized() {
+        val raw = javaClass.getResourceAsStream("/com/mahdi/finance/backup/common_long_passwords.txt")!!
+            .use { it.readBytes() }.toString(Charsets.UTF_8).split('\n').filter { it.isNotEmpty() }
+        assertEquals(CommonPasswords.SIZE, raw.size)
+        assertEquals(raw.toSet(), CommonPasswords.entries) // every shipped line is already normalized here
+        assertTrue(raw.all { it.codePointCount(0, it.length) >= Passphrase.MIN_CUSTOM_LENGTH })
     }
 }

@@ -57,6 +57,15 @@ object NativeArgon2id : Argon2id {
     }
 }
 
+/** One series of the KDF benchmark (14 §8.4): milliseconds per derivation, in run order. */
+data class KdfSeries(val millis: List<Long>, val error: String? = null) {
+    private val sorted get() = millis.sorted()
+    val median: Long? get() = sorted.takeIf { it.isNotEmpty() }?.let { s -> if (s.size % 2 == 1) s[s.size / 2] else (s[s.size / 2 - 1] + s[s.size / 2]) / 2 }
+
+    /** Nearest-rank 90th percentile. */
+    val p90: Long? get() = sorted.takeIf { it.isNotEmpty() }?.let { s -> s[(Math.ceil(0.9 * s.size).toInt() - 1).coerceIn(0, s.size - 1)] }
+}
+
 /** Restore conflict cases (08 §5.2). */
 enum class RestoreCase { C0_EMPTY, C1_IDENTICAL, C2_LOCAL_NEWER, C3_ARCHIVE_NEWER, C4_OTHER_BOOK }
 
@@ -101,6 +110,8 @@ class BackupService(
      * user's re-typed copy; it must open the new slot before the slot is saved.
      */
     suspend fun setPassphrase(passphrase: String, confirmation: String, generated: Boolean) {
+        // The dialog already blocks these; the service enforces the rules too (14 §8.3).
+        if (!generated) Passphrase.checkCustom(passphrase)?.let { throw RestoreFailed("WEAK_PASSPHRASE") }
         val bmk = meta(BMK)?.let(::unhex) ?: ByteArray(32).also { random.nextBytes(it) }
         val slot = withContext(Dispatchers.Default) {
             val s = PassphraseSlot.create(passphrase, bmk, params, kdf, random)
@@ -315,6 +326,33 @@ class BackupService(
         }
         install?.let { putMeta(INSTALL, it) }
         putMeta(LAST_RESTORE, "${Instant.now()}|${staged.archiveId}|${staged.case.name}")
+    }
+
+    /**
+     * The benchmark rule of 14 §8.4, run on the phone: [runs] derivations at this service's
+     * parameters with the native library, then [runs] with BouncyCastle. Random inputs; nothing
+     * is stored. A series that cannot run (no native library, out of memory) reports why.
+     */
+    suspend fun benchmarkKdf(runs: Int = 10, onRun: (Int) -> Unit = {}): Pair<KdfSeries, KdfSeries> = withContext(Dispatchers.Default) {
+        val random = SecureRandom()
+        fun series(f: Argon2id, offset: Int): KdfSeries {
+            val ms = mutableListOf<Long>()
+            return try {
+                repeat(runs) { i ->
+                    val pw = ByteArray(24).also(random::nextBytes)
+                    val salt = ByteArray(16).also(random::nextBytes)
+                    val t0 = System.nanoTime()
+                    f.derive(pw, salt, params.memoryKiB, params.iterations, params.parallelism, 32)
+                    ms += (System.nanoTime() - t0) / 1_000_000
+                    onRun(offset + i + 1)
+                }
+                KdfSeries(ms)
+            } catch (e: OutOfMemoryError) {
+                KdfSeries(ms, "OutOfMemoryError")
+            }
+        }
+        val native = if (NativeArgon2id.isNative) series(NativeArgon2id, 0) else KdfSeries(emptyList(), "native library not loaded")
+        native to series(BouncyCastleArgon2id, runs)
     }
 
     fun discard() {

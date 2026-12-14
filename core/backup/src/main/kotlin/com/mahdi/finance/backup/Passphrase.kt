@@ -20,6 +20,27 @@ object WordList {
     }
 }
 
+/**
+ * Long entries (at least 20 characters once normalized) of two public common-password lists
+ * (SecLists, MIT; see COMMON_PASSWORDS_LICENSE.txt). Shorter entries cannot pass the length
+ * rule, so they are not shipped. The file's SHA-256 is pinned and checked on load.
+ */
+object CommonPasswords {
+    const val SIZE = 1_604
+    const val SHA256 = "009b9d4b627931313e8a21d4356d1e530da2146b559b0e045a058758b2902e35"
+    private const val RESOURCE = "/com/mahdi/finance/backup/common_long_passwords.txt"
+
+    val entries: Set<String> by lazy {
+        val bytes = CommonPasswords::class.java.getResourceAsStream(RESOURCE)?.use { it.readBytes() }
+            ?: error("common-password list resource missing")
+        check(sha256(bytes).hex() == SHA256) { "common-password list does not match its pinned SHA-256" }
+        val set = bytes.toString(Charsets.UTF_8).split('\n').filter { it.isNotEmpty() }
+            .map { Passphrase.normalize(it).toString(Charsets.UTF_8) }.toSet()
+        check(set.size == SIZE) { "common-password list must hold $SIZE entries" }
+        set
+    }
+}
+
 object Passphrase {
     const val WORDS = 6
     const val MIN_CUSTOM_LENGTH = 20
@@ -48,7 +69,21 @@ object Passphrase {
 
     fun generate(random: SecureRandom = SecureRandom()): List<String> = List(WORDS) { WordList.words[wordIndex(random)] }
 
-    enum class Issue { TOO_SHORT, LOW_VARIETY }
+    enum class Issue { TOO_SHORT, DIGITS_ONLY, LOW_VARIETY, PATTERN, COMMON }
+
+    /** Alphabet, digit and keyboard runs; a passphrase that is a stretch of one is rejected. */
+    private val RUNS = listOf(
+        "abcdefghijklmnopqrstuvwxyz",
+        "0123456789",
+        "1234567890qwertyuiopasdfghjklzxcvbnm",
+        "1qaz2wsx3edc4rfv5tgb6yhn7ujm8ik9ol0p",
+        "qazwsxedcrfvtgbyhnujmikolp",
+    )
+
+    private fun isRun(compact: String): Boolean = RUNS.any { run ->
+        val forward = run.repeat(compact.length / run.length + 2)
+        compact in forward || compact in forward.reversed()
+    }
 
     /**
      * Minimum rules for a user-chosen passphrase. Passing them is never treated as proof of
@@ -57,9 +92,13 @@ object Passphrase {
     fun checkCustom(input: CharSequence): Issue? {
         val text = normalize(input).toString(Charsets.UTF_8)
         val codePoints = text.codePoints().toArray()
+        val compact = text.replace(" ", "")
         return when {
             codePoints.size < MIN_CUSTOM_LENGTH -> Issue.TOO_SHORT
+            compact.codePoints().allMatch { Character.isDigit(it) } -> Issue.DIGITS_ONLY
             codePoints.toSet().size < 8 -> Issue.LOW_VARIETY
+            isRun(compact) -> Issue.PATTERN
+            text in CommonPasswords.entries || compact in CommonPasswords.entries -> Issue.COMMON
             else -> null
         }
     }
