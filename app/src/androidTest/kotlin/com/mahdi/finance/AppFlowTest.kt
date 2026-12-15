@@ -52,6 +52,21 @@ class AppFlowTest {
         }
     }
 
+    /**
+     * Waits for [tag], scrolling lazy lists to it. For results of key derivation (Argon2id),
+     * whose time on a shared CI emulator varies several-fold between runs.
+     */
+    private fun waitShown(tag: String, timeoutMs: Long) {
+        val end = System.currentTimeMillis() + timeoutMs
+        while (System.currentTimeMillis() < end) {
+            rule.waitForIdle()
+            reveal(tag)
+            if (rule.onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()) return
+            Thread.sleep(500)
+        }
+        throw AssertionError("'$tag' not shown after ${timeoutMs / 1000} s. Screen:\n" + screen())
+    }
+
     private fun tap(tag: String) {
         rule.waitForIdle()
         reveal(tag)
@@ -118,7 +133,7 @@ class AppFlowTest {
         pin('1')
         pin('1')
         rule.waitUntil(60_000) { session.vault.isLockEnabled }
-        waitTag("change_pin")
+        waitShown("change_pin", 90_000)
 
         // Locked: the PIN is asked for and opens the book.
         rule.runOnUiThread { session.lock() }
