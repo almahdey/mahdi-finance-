@@ -126,3 +126,24 @@ Not changed, with the reason:
   glass is a layered gradient with an edge light.
 - **Home quick-action keys** (C, N2) stay: the brief asks for quick actions on Home, and they open
   Quick Add already set to the right kind.
+
+### Final review (D) and round 3
+
+A fourth reviewer compared the round-2 captures with the originals, finding by finding:
+18 fixed, 21 improved, 4 unchanged, none regressed; every number reconciled across Home,
+Activity, Planning, Wealth and Accounts. Verdicts: jargon hidden, fast entry, edit/delete and
+optional lock **pass**; Home at a glance, Arabic RTL and consistency **mostly pass**;
+"futuristic and distinctive" **partial** ("cleaner but plainer").
+
+Round 3 (commit `1cdd879`) answered the remaining items that are display decisions:
+
+- **One bold element:** the Home reading sits in a single instrument console — layered glass,
+  a gold bloom behind the number, an edge light and head-up-display corner brackets. It is the
+  only framed surface on the screen; everything else stays on the open field.
+- **Earned is not received:** Home says how much of the month's earnings is still unpaid.
+- **Legibility:** net-worth scale labels sit on a dark plate where the line passes under them.
+- **One name per thing:** holdings are named the same on Wealth and Accounts.
+- **Security:** neutral read-out; the lock explained once, above its switch.
+
+One reviewer note was checked and not acted on: the Arabic "500,000−" on the upcoming list is
+the number rendered left-to-right with its minus in front (as on Activity), which is correct.
