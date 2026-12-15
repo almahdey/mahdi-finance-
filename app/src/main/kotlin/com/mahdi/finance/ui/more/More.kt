@@ -197,18 +197,12 @@ fun SecurityScreen(vm: MainViewModel, nav: NavHostController, session: SessionMa
         item {
             Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp).testTag("sec_status")) {
                 StatusLine(Ic.Lock, stringResource(R.string.sec_row_encrypted), stringResource(R.string.state_always), true)
-                StatusLine(Ic.Key, stringResource(R.string.app_lock), stringResource(if (lockOn) R.string.state_on else R.string.state_off), lockOn)
                 StatusLine(Ic.EyeOff, stringResource(R.string.sec_row_screens), stringResource(R.string.state_always), true)
                 StatusLine(Ic.Globe, stringResource(R.string.sec_row_network), stringResource(R.string.state_always), true)
             }
         }
-        item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().glass(RoundedCornerShape(20.dp), 0.8f).padding(16.dp)) {
-                Text(stringResource(R.string.sec_explain_title), style = MfType.bodyStrong, color = Mf.textPrimary)
-                Spacer(Modifier.height(4.dp))
-                Text(stringResource(R.string.sec_explain), style = MfType.caption, color = Mf.textSecondary)
-            }
-        }
+        // What the lock adds, said once, right above the switch (encryption is in the read-out).
+        item { Text(stringResource(R.string.sec_explain), style = MfType.caption, color = Mf.textSecondary, modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp)) }
         item {
             SwitchRow(
                 stringResource(R.string.app_lock), lockOn, { on -> task = if (on) PinTask.ENABLE else PinTask.DISABLE },
@@ -390,9 +384,9 @@ private fun PinFlow(session: SessionManager, task: PinTask, onDone: (String) -> 
 @Composable
 private fun StatusLine(icon: ImageVector, label: String, state: String, on: Boolean) {
     Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, tint = if (on) Mf.teal else Mf.textTertiary, modifier = Modifier.size(18.dp))
+        Icon(icon, null, tint = if (on) Mf.textSecondary else Mf.textTertiary, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(12.dp))
         Text(label, style = MfType.body, color = Mf.textPrimary, modifier = Modifier.weight(1f))
-        Text(state, style = MfType.caption, color = if (on) Mf.teal else Mf.textTertiary)
+        Text(state, style = MfType.caption, color = Mf.textTertiary)
     }
 }

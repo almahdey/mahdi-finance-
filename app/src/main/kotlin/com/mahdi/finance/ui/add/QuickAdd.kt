@@ -302,7 +302,7 @@ fun QuickAddOverlay(vm: MainViewModel, nav: NavHostController, req: QuickRequest
                                 TxnType.TRANSFER -> {
                                     // Two pods, labelled, with what each holds now; the arrow follows reading direction.
                                     AccountPod(stringResource(R.string.qa_from), acc, ui, hide, Modifier.weight(1f), "qa_account") { pick = Pick.ACCOUNT }
-                                    Icon(Ic.ChevronForward, null, tint = Mf.gold, modifier = Modifier.padding(horizontal = 6.dp).size(20.dp))
+                                    Icon(Ic.ChevronForward, null, tint = Mf.textSecondary, modifier = Modifier.padding(horizontal = 6.dp).size(20.dp))
                                     AccountPod(stringResource(R.string.qa_to), acc2, ui, hide, Modifier.weight(1f), "qa_account2") { pick = Pick.ACCOUNT2 }
                                 }
                                 TxnType.WORK -> {

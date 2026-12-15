@@ -198,7 +198,7 @@
     <string name="grp_liabilities">ما عليك</string>
     <string name="grp_money">المال</string>
     <string name="grp_plan">التخطيط</string>
-    <string name="grp_receivables">مستحقة لك</string>
+    <string name="grp_receivables">لك عند الآخرين</string>
     <string name="grp_work">العمل والالتزامات</string>
     <string name="hide_balances">إخفاء المبالغ</string>
     <string name="hide_balances_note">يُخفي المبالغ في كل الشاشات</string>

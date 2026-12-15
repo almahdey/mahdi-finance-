@@ -131,7 +131,7 @@
     <string name="prev_month">Previous month</string>
     <string name="qa_add_employer">Add employer</string>
     <string name="qa_add_rate">Add rate</string>
-    <string name="qa_all_categories">More categories</string>
+    <string name="qa_all_categories">Others</string>
     <string name="qa_becomes">Available becomes %1$s</string>
     <string name="qa_category">Category</string>
     <string name="qa_diff_ccy">Different currencies: use exchange</string>
@@ -174,7 +174,7 @@
     <string name="saved_of">%1$s saved of %2$s</string>
     <string name="search_hint">Search notes, categories, people</string>
     <string name="sec_actions">Quick actions</string>
-    <string name="sec_explain">Your data is always encrypted on this phone, with or without the lock. The lock adds a 6-digit PIN asked each time the app opens.</string>
+    <string name="sec_explain">The app lock adds a 6-digit PIN asked each time the app opens, with fingerprint as an option. Without it, the app opens directly on this phone; your data stays encrypted either way.</string>
     <string name="sec_explain_title">Encryption is always on</string>
     <string name="set_kind">Tap to set what it is</string>
     <string name="setup_private">Everything stays on this phone, encrypted. You can add a PIN lock later in Security.</string>
@@ -254,4 +254,5 @@
     <string name="state_always">Always</string>
     <string name="state_on">On</string>
     <string name="state_off">Off</string>
+    <string name="home_unpaid_line">Of your earnings, %1$s is not paid to you yet</string>
 </resources>

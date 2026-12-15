@@ -81,6 +81,7 @@ fun AccountsScreen(vm: MainViewModel, nav: NavHostController) {
         R.string.grp_liabilities to setOf("CREDIT_CARD", "ADVANCE_LIABILITY", "PAYABLE", "LOAN_PAYABLE"),
     )
     val precise by vm.prefs.preciseTerms.collectAsState()
+    val assets by vm.assets.collectAsState()
     // Property kind (land, gold, vehicle…) as chosen on Wealth, for the row glyph.
     val settings by remember { vm.live { it.ref().settings() } }.collectAsState(emptyList())
     val kinds = settings.filter { it.key.startsWith("wealth_kind.") }.associate { it.key.removePrefix("wealth_kind.").toLongOrNull() to it.value }
@@ -103,7 +104,8 @@ fun AccountsScreen(vm: MainViewModel, nav: NavHostController) {
                             if (a.archived) add(stringResource(R.string.archived))
                         }.joinToString(if (ar) "، " else ", ").ifEmpty { null }
                         ListRow(
-                            if (precise) ui.name(a, ar) else ui.plainName(a, ar),
+                            // Same name as on Wealth: an investment by what it is ("Bitcoin").
+                            if (precise) ui.name(a, ar) else assets.firstOrNull { it.accountId == a.id }?.name?.takeIf { it.isNotBlank() } ?: ui.plainName(a, ar),
                             icon = Visuals.accountIcon(a, kinds[a.id]),
                             subtitle = sub,
                             onClick = { nav.navigate(Routes.account(a.id)) },

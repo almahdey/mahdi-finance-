@@ -40,6 +40,7 @@ import com.mahdi.finance.data.TxnType
 import com.mahdi.finance.ledger.Flows
 import com.mahdi.finance.ledger.Upcoming
 import com.mahdi.finance.money.CurrencyUnit
+import com.mahdi.finance.money.Money
 import com.mahdi.finance.ui.Fmt
 import com.mahdi.finance.ui.add.QuickRequest
 import com.mahdi.finance.ui.design.Atmosphere
@@ -65,6 +66,7 @@ import com.mahdi.finance.ui.design.percentText
 import com.mahdi.finance.ui.design.plain
 import com.mahdi.finance.ui.design.rich
 import com.mahdi.finance.ui.design.well
+import com.mahdi.finance.ui.design.console
 import com.mahdi.finance.ui.design.isAr
 import com.mahdi.finance.ui.main.Dashboard
 import com.mahdi.finance.ui.main.LedgerUi
@@ -147,7 +149,8 @@ private fun AvailableHero(ui: LedgerUi, d: Dashboard?, hide: Boolean, onOpen: ()
     val ac = ui.availableCash
     val book = ui.book
     Column(
-        Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(horizontal = 20.dp, vertical = 12.dp).testTag("available"),
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).console().clickable(onClick = onOpen)
+            .padding(horizontal = 18.dp, vertical = 16.dp).testTag("available"),
     ) {
         Text(stringResource(R.string.available_now), style = MfType.body, color = Mf.textSecondary)
         Spacer(Modifier.height(2.dp))
@@ -191,6 +194,15 @@ private fun AvailableHero(ui: LedgerUi, d: Dashboard?, hide: Boolean, onOpen: ()
                     ),
                     style = MfType.body, color = Mf.textSecondary,
                 )
+                // Earned is not the same as received: say how much of it is still to be paid.
+                val unpaid = ui.accounts.filter { it.subtype == "RECEIVABLE_EMPLOYMENT" && (it.currencyCode ?: book.code) == book.code }
+                    .fold(0L) { s, a -> Money.add(s, ui.balance(a.id).amountMinor.coerceAtLeast(0L)) }
+                if (unpaid > 0) {
+                    Text(
+                        rich(stringResource(R.string.home_unpaid_line), moneyString(unpaid, book, MfType.caption, hide, color = Mf.textSecondary)),
+                        style = MfType.caption, color = Mf.textTertiary,
+                    )
+                }
             }
         }
     }

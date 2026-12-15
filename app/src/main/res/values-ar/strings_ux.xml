@@ -174,7 +174,7 @@
     <string name="saved_of">ادّخرت %1$s من %2$s</string>
     <string name="search_hint">ابحث في الملاحظات والفئات والأشخاص</string>
     <string name="sec_actions">الإجراءات السريعة</string>
-    <string name="sec_explain">بياناتك مشفّرة دائماً على هذا الهاتف، بقفل أو بدونه. القفل يضيف رمزاً من 6 أرقام يُطلب عند كل فتح للتطبيق.</string>
+    <string name="sec_explain">قفل التطبيق يضيف رمزاً من 6 أرقام يُطلب عند كل فتح، مع البصمة كخيار. من دونه يفتح التطبيق مباشرة على هذا الهاتف، وتبقى بياناتك مشفّرة في الحالتين.</string>
     <string name="sec_explain_title">التشفير مفعّل دائماً</string>
     <string name="set_kind">اضغط لتحديد نوعه</string>
     <string name="setup_private">كل شيء يبقى على هذا الهاتف ومشفّراً. يمكنك إضافة قفل برمز لاحقاً من الأمان.</string>
@@ -254,4 +254,5 @@
     <string name="state_always">دائماً</string>
     <string name="state_on">مفعّل</string>
     <string name="state_off">غير مفعّل</string>
+    <string name="home_unpaid_line">من أجورك %1$s لم تُدفع لك بعد</string>
 </resources>

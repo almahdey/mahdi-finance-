@@ -144,7 +144,11 @@ fun Trajectory(
             listOf(hiV, loV).distinct().forEach { v ->
                 val y = yOf(v)
                 drawLine(Mf.outline.copy(alpha = 0.7f), Offset(0f, y), Offset(w, y), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(1.dp.toPx(), 4.dp.toPx())))
-                label(tm, valueLabel(v), style, 0f, max(0f, y - 15.dp.toPx()), Mf.textTertiary, 0f)
+                // On a dark plate, so the reading stays legible where the line passes under it.
+                val r = tm.measure(valueLabel(v), style.copy(color = Mf.textTertiary))
+                val top = max(0f, y - 15.dp.toPx())
+                drawRoundRect(Mf.bg.copy(alpha = 0.82f), Offset(0f, top - 1.dp.toPx()), Size(r.size.width + 8.dp.toPx(), r.size.height + 2.dp.toPx()), CornerRadius(4.dp.toPx()))
+                drawText(r, topLeft = Offset(4.dp.toPx(), top))
             }
         }
         drawLine(Brush.verticalGradient(listOf(Mf.gold.copy(alpha = 0.0f), Mf.gold.copy(alpha = 0.55f)), startY = now.y, endY = floorY), Offset(now.x, now.y), Offset(now.x, floorY), 1.dp.toPx())
