@@ -41,8 +41,8 @@ def planning(lang):
 {nav(lang, "plan")}'''
 
 
-def fc_chart(lang, scenario=None, h=230):
-    return river(lang, h=h, past_days=14, fut_days=90, floor_line=True, scenario=scenario, now_label=True, bead=True)
+def fc_chart(lang, scenario=None, h=160):
+    return river(lang, h=h, past_days=14, fut_days=90, floor_line=True, scenario=scenario, now_label=True, bead=True, breach=True)
 
 
 def forecast(lang, horizon=1):
@@ -63,8 +63,8 @@ def forecast(lang, horizon=1):
     lowd = "".join(f'<td style="padding:2px 4px 8px;text-align:center;font:400 11px Readex;color:var(--ink3)">{D.dlabel(low(s)[1], lang)}</td>' for s in ("cons", "real", "opt"))
     tb += f'<tr><td></td>{lowd}</tr>'
     head = "".join(f'<th style="font:500 12px Readex;color:{c};padding-bottom:6px">{t}</th>' for t, c in ((T(lang, "متحفظ", "Conservative"), "var(--ink2)"), (T(lang, "واقعي", "Realistic"), "var(--ink)"), (T(lang, "متفائل", "Optimistic"), "var(--ink2)")))
-    warn = T(lang, f'في السيناريو المتحفظ (الأجر متأخر 20 يوماً) تنخفض سيولتك عن حدّك {money(D.FLOOR, "IQD", lang)} في 15 كانون الثاني، يوم شراء الهاتف.',
-             f'In the conservative case (wages 20 days late) liquidity falls below your {money(D.FLOOR, "IQD", lang)} floor on 15 Jan, the day of the phone purchase.')
+    warn = T(lang, f'في السيناريو المتحفظ (الأجر متأخر 20 يوماً) تنخفض سيولتك عن حدّ الأمان {money(D.FLOOR, "IQD", lang)} في 15 كانون الثاني، يوم شراء الهاتف.',
+             f'In the conservative case (wages 20 days late) your money falls below your {money(D.FLOOR, "IQD", lang)} safety floor on 15 Jan, the day of the phone purchase.')
     fix = T(lang, "الحل المقترح: أجّل الهاتف إلى 26 كانون الثاني، بعد وصول الأجر.", "Suggested fix: move the phone to 26 Jan, after the wages arrive.")
     src = [("أدخلته أنت", "you entered", "الإيجار، القسط، الرسوم، الهاتف", "rent, loan, fees, phone", "gold"), ("من سجلك", "from your history", "الإنفاق اليومي نحو 38,000 د.ع", "everyday spending ≈ IQD 38,000", "teal"), ("افتراض", "assumption", "موعد الأجر وسعر 1,310", "wage date and rate 1,310", "elec")]
     srch = "".join(f'<div class="row" style="gap:8px;padding:4px 0;font:400 12.5px Readex"><span class="tag {c}">{T(lang, a, b)}</span><span class="muted">{T(lang, x, y)}</span></div>' for a, b, x, y, c in src)
@@ -72,9 +72,9 @@ def forecast(lang, horizon=1):
 <div class="row" style="padding:0 20px;gap:8px"><span style="font:600 26px Readex">{T(lang, "التوقعات", "Forecast")}</span><span class="sp"></span>{hzh}</div>
 <div style="padding:8px 20px 0;font:400 13px Readex;color:var(--ink2)">{T(lang, "السيولة المتوقعة في 15 آذار (واقعي)", "Expected liquidity on 15 Mar (realistic)")}</div>
 <div class="row" style="padding:0 20px;gap:8px;align-items:baseline"><span style="font:400 15px Readex;color:var(--ink2)">{T(lang, "نحو", "about")}</span><bdi dir="ltr" style="font:300 36px Saira">{D.series("real", 90)[-1] / 1e6:.1f}</bdi><span style="font:400 15px Readex;color:var(--ink3)">{T(lang, "مليون د.ع", "million IQD")}</span></div>
-<div style="padding:2px 20px 0"><span class="tag">{T(lang, "ثقة متوسطة: 4 من 11 تدفقاً غير مؤكد", "medium confidence: 4 of 11 flows uncertain")}</span></div>
+<div style="padding:2px 20px 0"><span class="tag">{T(lang, "ثقة متوسطة: 4 من 11 بنداً غير مؤكد", "medium confidence: 4 of 11 items uncertain")}</span></div>
 <div style="margin-top:6px">{fc_chart(lang)}</div>
-<div class="row" style="padding:6px 20px 0;gap:14px;font:400 11px Readex;color:var(--ink3)"><span><b style="color:var(--teal)">━</b> {T(lang, "مسجَّل", "recorded")}</span><span><b style="color:var(--elec)">┅</b> {T(lang, "واقعي", "realistic")}</span><span><b style="color:var(--elec)">░</b> {T(lang, "بين المتحفظ والمتفائل", "conservative–optimistic")}</span><span><b style="color:var(--coral)">╌</b> {T(lang, "حدّك", "your floor")}</span></div>
+<div class="row" style="padding:6px 20px 0;gap:14px;font:400 11px Readex;color:var(--ink3)"><span><b style="color:var(--teal)">━</b> {T(lang, "مسجَّل", "recorded")}</span><span><b style="color:var(--elec)">┅</b> {T(lang, "واقعي", "realistic")}</span><span><b style="color:var(--elec)">░</b> {T(lang, "بين المتحفظ والمتفائل", "conservative–optimistic")}</span><span><b style="color:var(--coral)">╌</b> {T(lang, "حدّ الأمان الذي اخترته", "your safety floor")}</span></div>
 <div class="row" style="margin:12px 16px 0;gap:10px;padding:10px 12px;border-radius:16px;background:rgba(255,110,122,.07);box-shadow:inset 0 0 0 1px rgba(255,110,122,.22);align-items:flex-start">
 <span style="color:var(--coral);font:600 15px Readex">△</span><div style="font:400 12.5px/1.55 Readex">{warn}<div style="color:var(--teal);margin-top:4px">{fix}</div></div></div>
 <div class="panel" style="padding:10px 14px"><table style="width:100%;border-collapse:collapse"><tr><th></th>{head}</tr>{tb}</table></div>
@@ -91,25 +91,27 @@ def scenario(lang):
         d = D.TODAY + timedelta(days=i)
         if d >= D.date(2027, 1, 20):
             alt[i] -= 400_000
-        if D.date(2027, 1, 5) <= d < D.date(2027, 2, 4):
+        if D.date(2027, 1, 5) <= d < D.date(2027, 1, 25):
             alt[i] -= D.WAGE_IQD + D.REIMB_OPEN
-        if D.date(2027, 2, 5) <= d < D.date(2027, 3, 7):
+        if D.date(2027, 2, 5) <= d < D.date(2027, 2, 25):
+            alt[i] -= D.WAGE_IQD
+        if D.date(2027, 3, 5) <= d < D.date(2027, 3, 25):
             alt[i] -= D.WAGE_IQD
     lo_b = min(base)
     lo_a = min(alt)
     ia = alt.index(lo_a)
-    chips = [("تأخر الأجر", "Wages late", True, "30 يوماً", "30 days"), ("دخل أقل", "Lower income", False, "", ""), ("مصروف طارئ", "Unexpected expense", True, "400,000", "400,000"),
+    chips = [("تأخر الأجر", "Wages late", True, "20 يوماً", "20 days"), ("دخل أقل", "Lower income", False, "", ""), ("مصروف طارئ", "Unexpected expense", True, "400,000", "400,000"),
              ("شراء كبير", "Big purchase", False, "", ""), ("استثمار جديد", "New investment", False, "", ""), ("سداد دين", "Pay a debt", False, "", ""), ("سعر الصرف", "Exchange rate", False, "", "")]
     ch = "".join(f'<span class="chip {"on" if on else ""}" style="margin:0 0 8px">{T(lang, a, b)}{(" " + T(lang, x, y)) if on else ""}</span>' for a, b, on, x, y in chips)
     slider = lambda lab, val, f: (f'<div style="padding:8px 20px"><div class="row" style="font:400 13px Readex"><span>{lab}</span><span class="sp"></span><span class="fig" style="font:500 13px Saira">{val}</span></div>'
                                    f'<div style="position:relative;height:4px;border-radius:2px;background:rgba(255,255,255,.08);margin-top:10px"><div style="position:absolute;inset-block:0;inset-inline-start:0;width:{f * 100:.0f}%;background:var(--elec);border-radius:2px"></div>'
                                    f'<div style="position:absolute;top:-8px;inset-inline-start:calc({f * 100:.0f}% - 10px);width:20px;height:20px;border-radius:10px;background:var(--ink)"></div></div></div>')
     return f'''{status()}{topbar(lang, title=T(lang, "ماذا لو؟", "What if?"), back=True, actions=())}
-<div style="padding:0 20px;font:400 13px Readex;color:var(--ink2)">{T(lang, "جرّب قراراً دون أن يتغيّر شيء في سجلك.", "Try a decision without changing anything you recorded.")}</div>
-<div style="margin-top:6px">{river(lang, h=200, past_days=14, fut_days=90, floor_line=True, scenario=alt, show_bands=False, pins=False)}</div>
+<div style="padding:0 20px;font:400 13px Readex;color:var(--ink2)">{T(lang, "جرّب قراراً على الخطة الواقعية دون أن يتغيّر شيء في سجلك.", "Try a decision on the realistic plan without changing anything you recorded.")}</div>
+<div style="margin-top:6px">{river(lang, h=200, past_days=14, fut_days=90, floor_line=True, scenario=alt, show_bands=False, pins=False, breach=True)}</div>
 <div class="row" style="padding:2px 20px 0;gap:14px;font:400 11px Readex;color:var(--ink3)"><span><b style="color:var(--elec)">┅</b> {T(lang, "الخطة الحالية", "current plan")}</span><span><b style="color:var(--ink)">╌</b> {T(lang, "مع ما اخترته", "with your choices")}</span></div>
 <div style="display:flex;flex-wrap:wrap;gap:8px;padding:12px 20px 0">{ch}</div>
-{slider(T(lang, "تأخر الأجر", "Wages late by"), T(lang, "30 يوماً", "30 days"), .5)}
+{slider(T(lang, "تأخر الأجر", "Wages late by"), T(lang, "20 يوماً", "20 days"), .33)}
 {slider(T(lang, "مصروف طارئ في 20 كانون الثاني", "Unexpected expense on 20 Jan"), T(lang, "400,000 د.ع", "IQD 400,000"), .27)}
 <div class="panel" style="padding:12px 16px">
 <div class="row" style="font:400 13px Readex"><span class="muted">{T(lang, "أدنى نقطة", "Lowest point")}</span><span class="sp"></span>{money(lo_b, "IQD", lang)}<span style="margin:0 8px;color:var(--ink3)">{"←" if rtl else "→"}</span><span class="coral">{money(lo_a, "IQD", lang)}</span></div>
@@ -121,8 +123,8 @@ def scenario(lang):
 def investments(lang):
     rtl = lang == "ar"
     classes = [
-        ("ChartUp", "أسهم سوق العراق", "Iraq Stock Exchange", 3_400_000, 3_310_000, "أسعار أدخلتها، 10 كانون الأول", "prices you entered, 10 Dec", "isx"),
-        ("Land", "أراضٍ", "Land", 45_000_000, 38_000_000, "تقديرك، حزيران", "your valuation, June", ""),
+        ("ChartUp", "أسهم سوق العراق", "Iraq Stock Exchange", 3_400_000, 3_350_000, "أسعار أدخلتها، 10 كانون الأول", "prices you entered, 10 Dec", "isx"),
+        ("Land", "أراضٍ", "Land", 45_000_000, 38_000_000, "تقديرك، حزيران (عمره 6 أشهر)", "your valuation, June (6 months old)", "stale"),
         ("Diamond", "ذهب ومعادن", "Gold and metals", 6_550_000, 5_900_000, "131,000 للغرام، 12 كانون الأول", "131,000 per gram, 12 Dec", ""),
         ("Bitcoin", "عملات رقمية", "Crypto", 393_000, 360_000, "سعرك 300.00 $، 9 كانون الأول", "your price USD 300.00, 9 Dec", ""),
         ("Storefront", "مشروع خاص: محل 20٪", "Private business, 20%", 0, 4_000_000, "بلا تقييم بعد", "not valued yet", "none"),
@@ -132,7 +134,7 @@ def investments(lang):
         pl = val - cost
         right = (f'<div class="amt">{money(val, "IQD", lang)}<small style="color:{"var(--teal)" if pl > 0 else "var(--ink2)"}">{T(lang, "غير محقق", "unrealised")} {snum(pl)}</small></div>'
                  if k != "none" else f'<div class="amt" style="color:var(--ink3)">—<small>{T(lang, "الكلفة", "cost")} {num(cost)}</small></div>')
-        rows += (f'<div class="line" style="min-height:64px">{icon(ic, 22, "var(--stone)", rtl=rtl)}<div style="flex:1;min-width:0"><div class="t">{T(lang, ar, en)}{" " + "<span class=" + chr(34) + "tag gold" + chr(34) + ">ISX</span>" if k == "isx" else ""}</div>'
+        rows += (f'<div class="line" style="min-height:64px">{icon(ic, 22, "var(--stone)", rtl=rtl)}<div style="flex:1;min-width:0"><div class="t">{T(lang, ar, en)}{" " + "<span class=" + chr(34) + "tag" + chr(34) + ">ISX</span>" if k == "isx" else ""}{" " + "<span class=" + chr(34) + "tag elec" + chr(34) + ">" + T(lang, "تقدير قديم", "old valuation") + "</span>" if k == "stale" else ""}</div>'
                  f'<div class="s">{T(lang, nar, nen)}</div></div>{right}</div><div class="div"></div>')
     total = sum(c[3] for c in classes)
     cost = sum(c[4] for c in classes if c[7] != "none")
@@ -140,7 +142,8 @@ def investments(lang):
 <div class="title">{T(lang, "الاستثمار", "Investing")}</div>
 <div style="padding:4px 20px 0;font:400 13px Readex;color:var(--ink2)">{T(lang, "قيمة ما تملك بآخر أسعار وتقييمات أدخلتها", "What you own at the last prices and valuations you entered")}</div>
 <div style="padding:2px 20px 0">{money(total, "IQD", lang, size=36).replace('class="fig "', 'class="fig" style="font-weight:300;font-size:36px"')}</div>
-<div class="row" style="padding:2px 20px 0;gap:8px;font:400 12.5px Readex;color:var(--ink3)"><span>{T(lang, "الكلفة", "cost")} {num(cost)}</span><span class="teal">{T(lang, "غير محقق", "unrealised")} {snum(total - cost)}</span><span class="tag">{T(lang, "يشمل تقديرات", "includes estimates")}</span></div>
+<div class="row" style="padding:2px 20px 0;gap:8px;font:400 12.5px Readex;color:var(--ink3)"><span>{T(lang, "الكلفة", "cost")} {num(cost)}</span><span style="color:var(--ink2)">▲ {T(lang, "ربح على الورق", "paper gain")} {snum(total - cost)}</span><span class="tag">{T(lang, "يشمل تقديرات", "includes estimates")}</span></div>
+<div style="padding:2px 20px 0;font:400 12px Readex;color:var(--ink3)">{T(lang, "لا يشمل المحل (20٪) لأنه بلا تقييم بعد", "Excludes the shop (20%): not valued yet")}</div>
 <div style="display:flex;height:10px;gap:2px;margin:14px 20px 4px;border-radius:5px;overflow:hidden">
 <div style="flex:{45_000};background:#8A93A6"></div><div style="flex:{6_550};background:#A4AAB6"></div><div style="flex:{3_400};background:#C9CED8"></div><div style="flex:{393};background:#EEECE6"></div></div>
 <div class="chips" style="padding-top:10px"><span class="chip on">{T(lang, "حسب النوع", "By type")}</span><span class="chip">{T(lang, "سوق العراق", "ISX")}</span><span class="chip">{T(lang, "أرباح موزعة", "Dividends")}</span><span class="chip">{T(lang, "محققة", "Realised")}</span></div>
@@ -149,10 +152,19 @@ def investments(lang):
 {nav(lang, "inv")}'''
 
 
+def price(p, lang):
+    """Share price with its currency; decimals trimmed so 10.000 never reads as ten thousand."""
+    t = f"{p:.3f}".rstrip("0").rstrip(".")
+    if "." in t and len(t.split(".")[1]) == 1:
+        t += "0"
+    n = f'<bdi dir="ltr">{t}</bdi>'
+    return T(lang, f"{n} د.ع للسهم", f"IQD {n} a share")
+
+
 def isx(lang, tab=0):
     rtl = lang == "ar"
     tabs = [T(lang, "السوق", "Market"), T(lang, "أسهمي", "My stocks")]
-    tb = "".join(f'<div style="flex:1;text-align:center;padding:10px 0;font:{"500" if i == tab else "400"} 14px Readex;color:{"var(--ink)" if i == tab else "var(--ink2)"};border-bottom:2px solid {"var(--gold)" if i == tab else "transparent"}">{t}</div>' for i, t in enumerate(tabs))
+    tb = "".join(f'<div style="flex:1;text-align:center;padding:10px 0;font:{"500" if i == tab else "400"} 14px Readex;color:{"var(--ink)" if i == tab else "var(--ink2)"};border-bottom:2px solid {"var(--ink)" if i == tab else "transparent"}">{t}</div>' for i, t in enumerate(tabs))
     head = f'''{status()}{topbar(lang, title=T(lang, "سوق العراق للأوراق المالية", "Iraq Stock Exchange"), back=True, actions=("search",))}
 <div class="row" style="border-bottom:1px solid var(--hair)">{tb}</div>'''
     if tab == 0:
@@ -162,8 +174,8 @@ def isx(lang, tab=0):
                  ("BCOI", "المصرف التجاري العراقي", "Commercial Bank of Iraq", "مصارف", "Banks", None, "", "", False),
                  ("HMAN", "فنادق المنصور", "Mansour Hotels", "فنادق وسياحة", "Hotels", None, "", "", False)]
         rows = ""
-        for t, ar, en, sar, sen, px, dar, den, have in comps:
-            right = (f'<div class="amt">{px}<small>{T(lang, "سعرك", "your price")}، {T(lang, dar, den)}</small></div>' if px else
+        for t, ar, en, sar, sen, pxs, dar, den, have in comps:
+            right = (f'<div class="amt">{price(float(pxs), lang)}<small>{T(lang, "سعرك", "your price")}{T(lang, "، ", ", ")}{T(lang, dar, den)}</small></div>' if pxs else
                      f'<div class="amt" style="color:var(--ink3);font:400 12.5px Readex">{T(lang, "لا سعر بعد", "no price yet")}</div>')
             rows += f'<div class="line" style="min-height:60px"><span class="tag" style="min-width:46px;text-align:center;font-family:Saira">{t}</span><div style="flex:1"><div class="t">{T(lang, ar, en)}</div><div class="s">{T(lang, sar, sen)}</div></div>{right}</div><div class="div"></div>'
         body = f'''<div class="panel" style="padding:12px 14px;margin-top:12px"><div class="row" style="gap:10px;align-items:flex-start">{icon("Info", 20, "var(--elec)")}
@@ -177,14 +189,28 @@ def isx(lang, tab=0):
             val = round(h["qty"] * h["px"]); cost = round(h["qty"] * h["avg"]); tv += val; tc += cost
             pl = val - cost
             rows += (f'<div class="line" style="min-height:66px"><span class="tag" style="min-width:46px;text-align:center;font-family:Saira">{h["t"]}</span><div style="flex:1;min-width:0"><div class="t">{T(lang, h["ar"], h["en"])}</div>'
-                     f'<div class="s"><bdi dir="ltr">{num(h["qty"])}</bdi> {T(lang, "سهم، متوسط الكلفة", "shares, avg cost")} <bdi dir="ltr">{h["avg"]:.3f}</bdi></div></div>'
-                     f'<div class="amt">{money(val, "IQD", lang)}<small style="color:{"var(--teal)" if pl >= 0 else "var(--ink2)"}"><bdi dir="ltr">{num(pl, signed=True)}</bdi>، {T(lang, "سعرك", "your price")} {h["px"]:.3f}</small></div></div><div class="div"></div>')
+                     f'<div class="s"><bdi dir="ltr">{num(h["qty"])}</bdi> {T(lang, "سهم، متوسط الكلفة", "shares, avg cost")} {price(h["avg"], lang)}</div></div>'
+                     f'<div class="amt">{money(val, "IQD", lang)}<small style="color:var(--ink2)">{"▲" if pl >= 0 else "▼"} <bdi dir="ltr">{num(pl, signed=True)}</bdi>{T(lang, "، سعرك ", ", your price ")}{price(h["px"], lang)}</small></div></div><div class="div"></div>')
         body = f'''<div style="padding:14px 20px 0;font:400 13px Readex;color:var(--ink2)">{T(lang, "قيمة أسهمك بآخر أسعارك", "Your shares at your latest prices")}</div>
 <div style="padding:0 20px">{money(tv, "IQD", lang, size=32).replace('class="fig "', 'class="fig" style="font-weight:300;font-size:32px"')}</div>
-<div class="row" style="padding:2px 20px 0;gap:10px;font:400 12.5px Readex;color:var(--ink3)"><span>{T(lang, "الكلفة", "cost")} {num(tc)}</span><span class="teal">{T(lang, "غير محقق", "unrealised")} {snum(tv - tc)}</span><span>{T(lang, "أرباح موزعة هذا العام", "dividends this year")} {num(120_000)}</span></div>
+<div class="row" style="padding:2px 20px 0;gap:10px;font:400 12.5px Readex;color:var(--ink3)"><span>{T(lang, "الكلفة", "cost")} {num(tc)}</span><span style="color:var(--ink2)">▲ {T(lang, "ربح على الورق", "paper gain")} {snum(tv - tc)}</span><span>{T(lang, "أرباح موزعة هذا العام", "dividends this year")} {num(120_000)}</span></div>
 <div class="row" style="padding:12px 20px 4px;gap:8px"><div class="btn-q" style="flex:1">{icon("Plus", 16)}{T(lang, "شراء", "Buy")}</div><div class="btn-q" style="flex:1">{T(lang, "بيع", "Sell")}</div><div class="btn-q" style="flex:1">{T(lang, "توزيع أرباح", "Dividend")}</div><div class="btn-q" style="flex:1">{T(lang, "أسهم مجانية", "Bonus issue")}</div></div>
-{rows}<div style="padding:8px 20px;font:400 12px/1.6 Readex;color:var(--ink3)">{T(lang, "الأسعار بثلاث مراتب لأن سعر السهم قد يقل عن دينار؛ القيم تُقرَّب إلى دينار كامل. العمولات تدخل في الكلفة.", "Share prices keep 3 decimals because a share can trade below one dinar; values round to whole dinars. Fees go into cost.")}</div>'''
+{rows}<div style="padding:8px 20px;font:400 12px/1.6 Readex;color:var(--ink3)">{T(lang, "سعر السهم قد يقل عن دينار، لذلك يُحفظ حتى ثلاث مراتب عشرية؛ القيم تُقرَّب إلى دينار كامل، والعمولات تدخل في الكلفة.", "A share can cost less than one dinar, so prices keep up to three decimals; values round to whole dinars, and fees go into cost.")}</div>'''
     return head + body + nav(lang, "inv", collapsed=True)
+
+
+def upcoming(lang):
+    """Expected items sit above a gold Now divider in mist; recorded history continues below it."""
+    rtl = lang == "ar"
+    items = [("Repeat", "قسط السيارة", "Car loan instalment", "بعد 10 أيام، 25 كانون الأول، متكرر", "in 10 days, 25 Dec, recurring", -650_000, "IQD", False),
+             ("Briefcase", "أجور تشرين الثاني", "November wages", "متوقَّع نحو 5 كانون الثاني، غير مؤكد", "expected about 5 Jan, not certain", 175_000, "USD", True)]
+    rows = "".join(f'<div class="line" style="min-height:54px;opacity:.9">{icon(ic, 20, "var(--elec)", rtl=rtl)}<div style="flex:1;min-width:0"><div class="t" style="color:var(--ink2)">{T(lang, ar, en)}</div><div class="s">{T(lang, sar, sen)}</div></div>'
+                   f'<div class="amt" style="color:var(--elec)">{money(amt, ccy, lang, signed=True)}</div></div>' for ic, ar, en, sar, sen, amt, ccy, unc in items)
+    return (f'<div style="padding:12px 20px 2px;font:500 12.5px Readex;color:var(--elec)">{T(lang, "القادم", "Coming up")}</div>'
+            f'<div style="margin:0 12px;border-radius:14px;background:repeating-linear-gradient(90deg,rgba(94,155,255,.05) 0 2px,transparent 2px 6px)">{rows}</div>'
+            f'<div class="row" style="padding:8px 20px 0;gap:8px"><span style="width:8px;height:8px;border-radius:4px;background:var(--gold2);box-shadow:0 0 8px var(--gold)"></span>'
+            f'<span style="font:500 12px Readex;color:var(--gold)">{T(lang, "الآن", "Now")}</span><span style="flex:1;height:1.5px;background:linear-gradient(90deg,var(--gold),rgba(217,182,112,.2))"></span>'
+            f'<span style="font:500 12px Saira;color:var(--ink2)" dir="ltr">{num(D.LIQUID)}</span></div>')
 
 
 def activity(lang):
@@ -210,8 +236,8 @@ def activity(lang):
 <div class="chips" style="padding-top:10px">{"".join(f'<span class="chip {"on" if i == 0 else ""}">{t}</span>' for i, t in enumerate(flt))}</div>
 <div class="row" style="padding:10px 20px 0;gap:8px"><span class="chip" style="height:30px">{icon("Calendar", 15)}{T(lang, "كانون الأول", "December")}</span><span class="chip" style="height:30px">{icon("Wallet", 15)}{T(lang, "كل الحسابات", "All accounts")}</span>
 <span class="chip" style="height:30px">{T(lang, "د.ع و $", "IQD and USD")}</span></div>
-<div style="padding:12px 20px 0;font:400 12.5px Readex;color:var(--ink3)">{T(lang, "كانون الأول: أنفقت", "December: spent")} {money(1_285_000, "IQD", lang)}، {T(lang, "استلمت", "received")} {money(2_292_500, "IQD", lang)}</div>
-{out}{nav(lang, "act")}'''
+<div style="padding:12px 20px 0;font:400 12.5px Readex;color:var(--ink3)">{T(lang, "كانون الأول: أنفقت", "December: spent")} {money(1_285_000, "IQD", lang)}{T(lang, "، ", ", ")}{T(lang, "استلمت", "received")} {money(2_292_500, "IQD", lang)}</div>
+{upcoming(lang)}{out}{nav(lang, "act")}'''
 
 
 def library(lang):
@@ -281,14 +307,14 @@ def nav_states(lang):
 
 def build():
     return {
-        "06-planning": page([(planning("ar"), "ar", "التخطيط")], "Planning: limits with today marker, planned purchases linked to Forecast, goals and savings."),
+        "06-planning": page([(planning("ar"), "ar", "التخطيط"), (planning("en"), "en", "Planning (English)")], "Planning: limits with today marker, planned purchases linked to Forecast, goals and savings."),
         "07-forecast": page([(forecast("ar"), "ar", "التوقعات"), (forecast("en"), "en", "Forecast (English)")],
                             "Forecast: recorded vs expected, conservative–optimistic band, floor, warning with a fix, scenario table, sources and confidence."),
-        "08-scenario": page([(scenario("ar"), "ar", "ماذا لو؟ محاكاة")], "Scenario simulation: stackable what-if chips; the base plan never changes; results as numbers."),
-        "09-investments": page([(investments("ar"), "ar", "الاستثمار")], "Investments: every asset class with cost, value, unrealised gain, and the date/source of each value."),
-        "10-isx": page([(isx("ar", 0), "ar", "سوق العراق: السوق"), (isx("ar", 1), "ar", "سوق العراق: أسهمي")], "Iraq Stock Exchange: bundled company list, your prices, import of the official bulletin; My stocks with cost, value, dividends, bonus issues."),
+        "08-scenario": page([(scenario("ar"), "ar", "ماذا لو؟ محاكاة"), (scenario("en"), "en", "What if? (English)")], "Scenario simulation: stackable what-if chips; the base plan never changes; results as numbers."),
+        "09-investments": page([(investments("ar"), "ar", "الاستثمار"), (investments("en"), "en", "Investing (English)")], "Investments: every asset class with cost, value, unrealised gain, and the date/source of each value."),
+        "10-isx": page([(isx("ar", 0), "ar", "سوق العراق: السوق"), (isx("ar", 1), "ar", "سوق العراق: أسهمي"), (isx("en", 1), "en", "ISX: My stocks (English)")], "Iraq Stock Exchange: bundled company list, your prices, import of the official bulletin; My stocks with cost, value, dividends, bonus issues."),
         "11-activity": page([(activity("ar"), "ar", "النشاط"), (activity("en"), "en", "Activity (English)")], "Activity: search, type/account/currency/date filters, date groups, plain rows."),
-        "12-library": page([(library("ar"), "ar", "مكتبة العبارات")], "Statement library: daily statement, four categories, favourites, labels and sources on every text."),
-        "13-settings": page([(settings("ar"), "ar", "الإعدادات والأمان")], "Settings: language, display currency, plain terms; security read-out; app lock off by default; screenshots allowed by default."),
+        "12-library": page([(library("ar"), "ar", "مكتبة العبارات"), (library("en"), "en", "Statement library (English)")], "Statement library: daily statement, four categories, favourites, labels and sources on every text."),
+        "13-settings": page([(settings("ar"), "ar", "الإعدادات والأمان"), (settings("en"), "en", "Settings (English)")], "Settings: language, display currency, plain terms; security read-out; app lock off by default; screenshots allowed by default."),
         "14-navigation": page(nav_states("ar"), "Navigation: bottom-centre arc of five destinations around the gold Quick Add hub; long-press quick types; Tools sheet; automatic standard bar at large font sizes."),
     }

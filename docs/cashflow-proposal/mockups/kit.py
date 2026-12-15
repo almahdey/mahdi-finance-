@@ -55,20 +55,27 @@ def status(time="9:41"):
     return f'<div class="status"><span>{time}</span><span class="icons"><span style="width:12px"></span><span style="width:16px"></span><span style="width:20px;border-radius:3px"></span></span></div>'
 
 
-def logo_mark(size=28):
-    """CASH FLOW mark: a pool whose surface line is lit on the past side and stippled on the future side,
-    crossed by the gold Now line with its bead."""
+def logo_mark(size=28, mono=False):
+    """CASH FLOW mark: a basin in section. Lit water on the recorded side, a dotted surface on the
+    expected side, an explicit gold Now line with the bead on the surface. No ring, no pie."""
+    g = "#EEECE6" if mono else f"url(#lg{size})"
+    water = "#EEECE6" if mono else "#38D7C9"
+    exp = "#EEECE6" if mono else "#5E9BFF"
     return f'''<svg width="{size}" height="{size}" viewBox="0 0 64 64" aria-hidden="true">
-<defs><linearGradient id="lg{size}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#F4DFA8"/><stop offset=".55" stop-color="#D9B670"/><stop offset="1" stop-color="#A9843F"/></linearGradient>
-<clipPath id="cp{size}"><circle cx="32" cy="32" r="26"/></clipPath></defs>
-<circle cx="32" cy="32" r="27" fill="none" stroke="url(#lg{size})" stroke-width="2.4"/>
-<g clip-path="url(#cp{size})">
-<path d="M32 36 C 38 30, 44 30, 50 34 S 58 40, 62 36 L62 64 L32 64Z" fill="#38D7C9" opacity=".9"/>
-<path d="M2 34 C 8 30, 14 30, 20 34 S 28 40, 32 36" fill="none" stroke="#5E9BFF" stroke-width="2.4" stroke-dasharray="1.2 3.2" stroke-linecap="round"/>
-</g>
-<line x1="32" y1="9" x2="32" y2="55" stroke="url(#lg{size})" stroke-width="2.2" stroke-linecap="round"/>
-<circle cx="32" cy="36" r="4.6" fill="#05070C" stroke="#F4DFA8" stroke-width="2"/>
+<defs><linearGradient id="lg{size}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4DFA8"/><stop offset="1" stop-color="#C79E52"/></linearGradient>
+<clipPath id="bs{size}"><path d="M6 22 V40 Q6 54 20 54 H44 Q58 54 58 40 V22 Z"/></clipPath></defs>
+<path d="M6 22 V40 Q6 54 20 54 H44 Q58 54 58 40 V22" fill="none" stroke="#A4AAB6" stroke-opacity="{1 if mono else .55}" stroke-width="2.6" stroke-linecap="round"/>
+<g clip-path="url(#bs{size})"><path d="M32 33 C 39 30, 46 30, 58 33 V60 H32 Z" fill="{water}" opacity="{.9 if not mono else .9}"/></g>
+<path d="M8 33 C 15 30, 23 30, 30 33" fill="none" stroke="{exp}" stroke-width="2.6" stroke-dasharray="0.1 5" stroke-linecap="round"/>
+<line x1="32" y1="8" x2="32" y2="58" stroke="{g}" stroke-width="2.6" stroke-linecap="round"/>
+<circle cx="32" cy="33" r="5" fill="#05070C" stroke="{g}" stroke-width="2.4"/>
 </svg>'''
+
+
+def wordmark(size=14, color="var(--ink)"):
+    """CASH FLOW set in Saira, tracked .12em, with the gold Now hairline between the two words."""
+    return (f'<span dir="ltr" style="display:inline-flex;align-items:center;gap:{size * .55:.0f}px;font:500 {size}px Saira;letter-spacing:.12em;color:{color}">'
+            f'CASH<span style="width:{max(1.5, size / 11):.1f}px;height:{size * 1.15:.0f}px;background:linear-gradient(#F4DFA8,#C79E52);border-radius:1px"></span>FLOW</span>')
 
 
 def topbar(lang, title=None, back=False, actions=("dots", "bell")):
@@ -77,7 +84,7 @@ def topbar(lang, title=None, back=False, actions=("dots", "bell")):
     if back:
         start = f'<div class="iconbtn">{icon("ChevronBack", 22, rtl=rtl)}</div>'
     if title is None:
-        start += f'<div class="brand">{logo_mark(26)}<span>CASH FLOW</span></div>'
+        start += f'<div class="brand" style="letter-spacing:0">{logo_mark(26)}{wordmark(14)}</div>'
     else:
         start += f'<div style="font:500 17px Readex">{title}</div>'
     end = ""
@@ -85,7 +92,7 @@ def topbar(lang, title=None, back=False, actions=("dots", "bell")):
         if a == "bell":
             end += f'<div class="iconbtn">{icon("Bell", 21)}<span class="badge"></span></div>'
         elif a == "dots":
-            end += f'<div class="iconbtn">{icon("Dots", 22)}</div>'
+            end += f'<div class="chip" style="height:32px;padding:0 10px;gap:4px">{icon("Dots", 18)}{T(lang, "الأدوات", "Tools")}</div>'
         elif a == "search":
             end += f'<div class="iconbtn">{icon("Search", 21)}</div>'
         elif a == "plus":
@@ -134,8 +141,11 @@ def nav(lang, active="home", collapsed=False, hub_x=206, hub_y=826, R=96, scrim=
             bx = hub_x + ((R) * math.sin(th) * (-1 if rtl else 1))
             out.append(f'<div style="position:absolute;left:{bx - 3:.1f}px;top:{y + 21:.1f}px;width:6px;height:6px;border-radius:3px;background:var(--gold);box-shadow:0 0 10px var(--gold)"></div>')
         if labels:
-            ly = y + 28
-            out.append(f'<div style="position:absolute;left:{x - 40:.1f}px;top:{ly:.1f}px;width:80px;text-align:center;font:{"600" if on else "400"} 11.5px Readex;color:{col}">{T(lang, ar, en)}</div>')
+            # Label sits radially outside its own icon, so it can never read as the neighbour's label.
+            lr = R + 40
+            lx = hub_x + (lr * math.sin(th) * (-1 if rtl else 1))
+            ly = hub_y - lr * math.cos(th) - 8
+            out.append(f'<div style="position:absolute;left:{lx - 42:.1f}px;top:{ly:.1f}px;width:84px;text-align:center;font:{"600" if on else "400"} 11.5px Readex;color:{col}">{T(lang, ar, en)}</div>')
     out.append(hub(hub_x, hub_y))
     return "".join(out)
 
@@ -149,18 +159,20 @@ def hub(x, y, size=60, close=False):
 
 # ---------------------------------------------------------------- the river
 def river(lang, w=412, h=168, past_days=30, fut_days=30, show_bands=True, pins=True, floor_line=False,
-          scenario=None, labels=True, bead=True, scale_max=None, now_label=True):
+          scenario=None, labels=True, bead=True, scale_max=None, now_label=True, values=False, base_series="real", breach=False):
     """Liquidity river on a zero baseline. Past (recorded) is lit teal water; the future is electric mist
     with the conservative/optimistic band; a gold Now line divides them. Time follows reading direction:
-    in Arabic the past is on the right."""
+    in Arabic the past is on the right. Values below zero go below the zero line, hatched coral."""
     rtl = lang == "ar"
     past = D.past_series(past_days)
-    real = D.series("real", fut_days)
+    real = D.series(base_series, fut_days)
     cons = D.series("cons", fut_days)
     opt = D.series("opt", fut_days)
     alt = scenario
     top_pad, bot_pad = 18, 26
-    vmax = scale_max or max(max(past), max(opt), max(real)) * 1.08
+    allv = past + real + cons + opt + (alt or [])
+    vmax = scale_max or max(allv) * 1.08
+    vmin = min(0, min(allv) * 1.15)
     n = past_days + fut_days
     x0, x1 = 10, w - 10
 
@@ -169,52 +181,76 @@ def river(lang, w=412, h=168, past_days=30, fut_days=30, show_bands=True, pins=T
         return (x1 - f * (x1 - x0)) if rtl else (x0 + f * (x1 - x0))
 
     def Y(v):
-        return h - bot_pad - (max(v, 0) / vmax) * (h - top_pad - bot_pad)
+        return (h - bot_pad) - ((v - vmin) / (vmax - vmin)) * (h - top_pad - bot_pad)
 
-    base = h - bot_pad
+    base = Y(0)
+    floor_y = h - bot_pad
     nowx = X(past_days)
-    # past area
     pts = [(X(i), Y(v)) for i, v in enumerate(past)]
-    pa = f"M {pts[0][0]:.1f} {base} " + " ".join(f"L {x:.1f} {y:.1f}" for x, y in pts) + f" L {nowx:.1f} {base} Z"
+    pa = f"M {pts[0][0]:.1f} {base:.1f} " + " ".join(f"L {x:.1f} {y:.1f}" for x, y in pts) + f" L {nowx:.1f} {base:.1f} Z"
     pl = "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in pts)
     fut = lambda ser: [(X(past_days + i), Y(v)) for i, v in enumerate(ser)]
     rp, cp, op = fut(real), fut(cons), fut(opt)
     band = "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in op) + " L " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in reversed(cp)) + " Z"
-    ra = f"M {nowx:.1f} {base} " + " ".join(f"L {x:.1f} {y:.1f}" for x, y in rp) + f" L {rp[-1][0]:.1f} {base} Z"
+    ra = f"M {nowx:.1f} {base:.1f} " + " ".join(f"L {x:.1f} {y:.1f}" for x, y in rp) + f" L {rp[-1][0]:.1f} {base:.1f} Z"
     rl = "M " + " L ".join(f"{x:.1f} {y:.1f}" for x, y in rp)
     s = [f'<svg width="{w}" height="{h}" viewBox="0 0 {w} {h}" style="display:block">',
          '<defs><linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#38D7C9" stop-opacity=".55"/><stop offset="1" stop-color="#38D7C9" stop-opacity=".04"/></linearGradient>',
-         '<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E9BFF" stop-opacity=".22"/><stop offset="1" stop-color="#5E9BFF" stop-opacity=".02"/></linearGradient>',
-         '<pattern id="stip" width="5" height="5" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="1.2" r=".7" fill="#5E9BFF" opacity=".55"/></pattern>',
-         '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#FF6E7A" stroke-width="1.4" opacity=".55"/></pattern>',
+         '<linearGradient id="mist" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5E9BFF" stop-opacity=".20"/><stop offset="1" stop-color="#5E9BFF" stop-opacity=".02"/></linearGradient>',
+         '<pattern id="stip" width="6" height="6" patternUnits="userSpaceOnUse"><circle cx="1.5" cy="1.5" r=".7" fill="#5E9BFF" opacity=".45"/></pattern>',
+         '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#FF6E7A" stroke-width="1.4" opacity=".6"/></pattern>',
          '<linearGradient id="nowg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#F4DFA8" stop-opacity="0"/><stop offset=".25" stop-color="#F4DFA8"/><stop offset="1" stop-color="#D9B670"/></linearGradient></defs>',
-         f'<line x1="{x0}" y1="{base}" x2="{x1}" y2="{base}" stroke="rgba(255,255,255,.10)"/>']
+         f'<line x1="{x0}" y1="{base:.1f}" x2="{x1}" y2="{base:.1f}" stroke="rgba(255,255,255,.14)"/>']
+    if vmin < 0:
+        s.append(f'<rect x="{x0}" y="{base:.1f}" width="{x1 - x0}" height="{floor_y - base:.1f}" fill="url(#hatch)" opacity=".5"/>')
     if floor_line:
         fy = Y(D.FLOOR)
-        s.append(f'<line x1="{x0}" y1="{fy:.1f}" x2="{x1}" y2="{fy:.1f}" stroke="#FF6E7A" stroke-opacity=".7" stroke-dasharray="4 4"/>')
-        s.append(f'<rect x="{min(nowx, x0 if rtl else x1)}" y="{fy:.1f}" width="{abs(nowx - (x0 if rtl else x1)):.1f}" height="{base - fy:.1f}" fill="url(#hatch)" opacity=".35"/>')
+        s.append(f'<line x1="{x0}" y1="{fy:.1f}" x2="{x1}" y2="{fy:.1f}" stroke="#FF6E7A" stroke-opacity=".75" stroke-dasharray="4 4"/>')
     if show_bands:
-        s.append(f'<path d="{band}" fill="url(#stip)" opacity=".9"/><path d="{band}" fill="url(#mist)"/>')
+        s.append(f'<path d="{band}" fill="url(#stip)"/><path d="{band}" fill="url(#mist)"/>')
+        for pp in (cp, op):  # both edges of the band stay visible above the fill
+            s.append('<path d="M ' + " L ".join(f"{x:.1f} {y:.1f}" for x, y in pp) + '" fill="none" stroke="#5E9BFF" stroke-opacity=".55" stroke-width="1" stroke-dasharray="1 3"/>')
     s.append(f'<path d="{ra}" fill="url(#mist)" opacity=".7"/>')
     s.append(f'<path d="{rl}" fill="none" stroke="#5E9BFF" stroke-width="1.6" stroke-dasharray="1.5 4" stroke-linecap="round"/>')
     if alt is not None:
         ap = fut(alt)
-        s.append('<path d="M ' + " L ".join(f"{x:.1f} {y:.1f}" for x, y in ap) + '" fill="none" stroke="#EEECE6" stroke-width="1.6" stroke-dasharray="6 4" opacity=".85"/>')
+        s.append('<path d="M ' + " L ".join(f"{x:.1f} {y:.1f}" for x, y in ap) + '" fill="none" stroke="#EEECE6" stroke-width="1.8" stroke-dasharray="6 4"/>')
     s.append(f'<path d="{pa}" fill="url(#water)"/><path d="{pl}" fill="none" stroke="#38D7C9" stroke-width="2" stroke-linejoin="round"/>')
-    # Now line
-    s.append(f'<line x1="{nowx:.1f}" y1="4" x2="{nowx:.1f}" y2="{base}" stroke="url(#nowg)" stroke-width="1.6"/>')
+    s.append(f'<line x1="{nowx:.1f}" y1="4" x2="{nowx:.1f}" y2="{floor_y}" stroke="url(#nowg)" stroke-width="1.6"/>')
     if pins:
         for d_, amt, kind, ar, en, certain in D.known_flows("real"):
             i = (d_ - D.TODAY).days
             if 0 < i <= fut_days and abs(amt) >= 600_000:
                 px = X(past_days + i)
                 col = "#5E9BFF" if kind == "in" else "#A4AAB6"
-                s.append(f'<line x1="{px:.1f}" y1="{base}" x2="{px:.1f}" y2="{base + 6}" stroke="{col}"/>')
-                s.append(f'<circle cx="{px:.1f}" cy="{base + 9}" r="2.6" fill="{col if certain else "none"}" stroke="{col}" stroke-width="1.2"/>')
+                s.append(f'<line x1="{px:.1f}" y1="{floor_y}" x2="{px:.1f}" y2="{floor_y + 6}" stroke="{col}"/>')
+                s.append(f'<circle cx="{px:.1f}" cy="{floor_y + 9}" r="2.6" fill="{col if certain else "none"}" stroke="{col}" stroke-width="1.2"/>')
+    if breach:
+        target = alt if alt is not None else cons
+        idx = next((i for i, v in enumerate(target) if v < D.FLOOR), None)
+        if idx is not None:
+            bx, byy = X(past_days + idx), Y(D.FLOOR)
+            s.append(f'<path d="M {bx:.1f} {byy - 12:.1f} L {bx - 7:.1f} {byy - 1:.1f} L {bx + 7:.1f} {byy - 1:.1f} Z" fill="#FF6E7A"/>')
+            s.append(f'<line x1="{bx:.1f}" y1="{byy:.1f}" x2="{bx:.1f}" y2="{floor_y}" stroke="#FF6E7A" stroke-opacity=".6" stroke-dasharray="2 3"/>')
+    if floor_line:
+        fy = Y(D.FLOOR)
+        txt = num(D.FLOOR)
+        tw = len(txt) * 6.2 + 10
+        fx = (x0 + 4) if rtl else (x1 - tw - 4)
+        s.append(f'<rect x="{fx:.1f}" y="{fy - 17:.1f}" width="{tw:.1f}" height="15" rx="4" fill="#05070C" opacity=".85"/><text x="{fx + tw / 2:.1f}" y="{fy - 6:.1f}" text-anchor="middle" font-family="Saira" font-size="10.5" fill="#FF6E7A">{txt}</text>')
     if bead:
         by = Y(past[-1])
         s.append(f'<circle cx="{nowx:.1f}" cy="{by:.1f}" r="11" fill="#05070C" stroke="#F4DFA8" stroke-width="2"/><circle cx="{nowx:.1f}" cy="{by:.1f}" r="4" fill="#F4DFA8"/>')
         s.append(f'<circle cx="{nowx:.1f}" cy="{by:.1f}" r="22" fill="none" stroke="#D9B670" stroke-opacity=".18"/>')
+    if values:
+        # exact readings on dark plates: where the river starts and where the realistic path ends
+        for xx, yy, v, anchor in ((pts[0][0], pts[0][1], past[0], "start"), (rp[-1][0], rp[-1][1], real[-1], "end")):
+            txt = num(v)
+            tw = len(txt) * 6.4 + 10
+            left = xx - tw if (anchor == "start") == rtl else xx
+            left = max(2, min(w - tw - 2, left))
+            s.append(f'<rect x="{left:.1f}" y="{yy - 22:.1f}" width="{tw:.1f}" height="16" rx="4" fill="#05070C" opacity=".85"/>'
+                     f'<text x="{left + tw / 2:.1f}" y="{yy - 10:.1f}" text-anchor="middle" font-family="Saira" font-size="11" fill="#A4AAB6">{txt}</text>')
     s.append("</svg>")
     lab = ""
     if labels:
@@ -222,9 +258,11 @@ def river(lang, w=412, h=168, past_days=30, fut_days=30, show_bands=True, pins=T
         b = D.dlabel(D.TODAY + timedelta(days=fut_days), lang)
         today = T(lang, "اليوم", "Today")
         arrow = "←" if rtl else "→"
-        mid = f'<span style="color:var(--gold)">{today}</span>' if now_label else ""
-        lab = (f'<div style="display:flex;justify-content:space-between;padding:0 12px;font:400 11px Readex;color:var(--ink3);margin-top:-10px">'
-               f'<span>{a}</span>{mid}<span>{b}&nbsp;{arrow}</span></div>')
+        lab = (f'<div style="position:relative;height:16px;margin-top:-8px;font:400 11px Readex;color:var(--ink3)">'
+               + (f'<span style="position:absolute;{"right" if rtl else "left"}:12px">{a}</span>' if past_days / n > .2 else "")
+               + f'<span style="position:absolute;{"left" if rtl else "right"}:12px">{b}&nbsp;{arrow}</span>'
+               + (f'<span style="position:absolute;left:{nowx - 30:.1f}px;width:60px;text-align:center;color:var(--gold)">{today}</span>' if now_label else "")
+               + '</div>')
     return "".join(s) + lab
 
 
@@ -237,12 +275,14 @@ def pool(lang, a, level, focus=False, add=False):
     fillh = max(6, int(56 * level))
     ic = {"cash": "Money", "bank": "Bank", "wallet": "Wallet"}[a["kind"]]
     ring = "rgba(56,215,201,.85)" if focus else "rgba(255,255,255,.14)"
-    return (f'<div style="width:78px;display:flex;flex-direction:column;align-items:center;gap:5px">'
+    return (f'<div style="width:80px;display:flex;flex-direction:column;align-items:center;gap:5px">'
             f'<div style="width:60px;height:60px;border-radius:30px;position:relative;overflow:hidden;box-shadow:inset 0 0 0 1.5px {ring};background:rgba(255,255,255,.02)">'
             f'<div style="position:absolute;left:0;right:0;bottom:0;height:{fillh}px;background:linear-gradient(180deg,rgba(56,215,201,.55),rgba(56,215,201,.12))"></div>'
             f'<div style="position:absolute;left:0;right:0;bottom:{fillh - 1}px;height:1.5px;background:#7FEBE1;opacity:.9"></div>'
             f'<div style="position:absolute;inset:0;display:grid;place-items:center">{icon(ic, 20, "var(--ink)", rtl=rtl)}</div></div>'
-            f'<div style="font:500 12.5px Saira;white-space:nowrap" dir="ltr">{num(a["bal"], a["ccy"])}<span class="cur" style="font-size:10.5px"> {("د.ع" if a["ccy"] == "IQD" else "$") if lang == "ar" else a["ccy"]}</span></div>'
+            f'<div style="font:500 {12 if len(num(a["bal"], a["ccy"])) > 7 else 12.5}px Saira;white-space:nowrap;letter-spacing:-.01em" dir="ltr">'
+            f'{"" if lang == "ar" else "<span class=" + chr(34) + "cur" + chr(34) + " style=" + chr(34) + "font-size:9px" + chr(34) + ">" + a["ccy"] + " </span>"}{num(a["bal"], a["ccy"])}'
+            f'{"<span class=" + chr(34) + "cur" + chr(34) + " style=" + chr(34) + "font-size:9.5px" + chr(34) + "> " + ("د.ع" if a["ccy"] == "IQD" else "$") + "</span>" if lang == "ar" else ""}</div>'
             f'<div style="font:400 11px Readex;color:var(--ink2);text-align:center;line-height:1.25">{a["ar"] if lang == "ar" else a["en"]}</div></div>')
 
 

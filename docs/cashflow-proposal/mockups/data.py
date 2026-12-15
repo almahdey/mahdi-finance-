@@ -26,7 +26,9 @@ LIQUID_IQD_PART = sum(a["bal"] for a in ACCOUNTS if a["ccy"] == "IQD")  # 8,235,
 LIQUID_USD_PART = sum(a["bal"] for a in ACCOUNTS if a["ccy"] == "USD")  # 42,000 cents
 
 # Yours, not received yet (outside liquidity).
-WAGE_USD = 175_000  # $1,750.00 = 70 h x $25
+WAGE_USD = 175_000  # $1,750.00 = 70 h x $25 (November, unpaid)
+WAGE_DEC_USD = 68_750  # $687.50 = 27.5 h x $25 (December so far, unpaid)
+WAGE_OPEN_USD = WAGE_USD + WAGE_DEC_USD
 REIMB = [  # work expenses the employer should reimburse (IQD)
     dict(ar="أجرة النقل إلى الموقع", en="Transport to site", amt=60_000, paid=0, st="claimed"),
     dict(ar="فحص طبي دوري", en="Periodic medical check", amt=75_000, paid=0, st="claimed"),
@@ -35,7 +37,7 @@ REIMB = [  # work expenses the employer should reimburse (IQD)
 ]
 REIMB_OPEN = sum(r["amt"] - r["paid"] for r in REIMB)  # 185,000
 LENT = 200_000  # Karim owes you
-OWED_TO_YOU = to_iqd(WAGE_USD, "USD") + REIMB_OPEN + LENT  # 2,677,500
+OWED_TO_YOU = to_iqd(WAGE_OPEN_USD, "USD") + REIMB_OPEN + LENT  # 3,578,125
 
 # Long-term holdings (your own valuations / prices; IQD book value).
 HOLDINGS = [

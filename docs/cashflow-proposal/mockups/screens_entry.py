@@ -45,7 +45,7 @@ def quick_add(lang, mode="spend", ccy="IQD"):
 <div style="padding:14px 0 0"><div class="chips">{acc_html}</div></div>
 <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:12px 14px 0">{cat_html}</div>
 <div class="row" style="padding:10px 20px 0;gap:8px"><span class="chip">{icon("Calendar", 16)}{T(lang, "اليوم", "Today")}</span><span class="chip">{icon("Note", 16)}{T(lang, "ملاحظة", "Note")}</span><span class="chip">{icon("Receipt", 16)}{T(lang, "إيصال", "Receipt")}</span></div>
-<div style="position:absolute;left:0;right:0;bottom:22px">{keypad(lang)}<div style="padding:12px 16px 0"><div class="btn-gold">{T(lang, "سجّل 25,000 د.ع على الطعام", "Save USD 75.50 on Food" if usd else "Save IQD 25,000 on Food")}</div></div></div>'''
+<div style="position:absolute;left:0;right:0;bottom:22px">{keypad(lang, dec=usd)}<div style="padding:12px 16px 0"><div class="btn-gold">{T(lang, "سجّل 25,000 د.ع على الطعام", "Save USD 75.50 on Food" if usd else "Save IQD 25,000 on Food")}</div></div></div>'''
 
 
 def account_detail(lang):
@@ -96,7 +96,7 @@ def home_dim(lang):
 def work(lang, tab=0):
     rtl = lang == "ar"
     tabs = [T(lang, "الساعات والأجور", "Hours and wages"), T(lang, "مصاريف تُسترد", "Reimbursable expenses")]
-    tb = "".join(f'<div style="flex:1;text-align:center;padding:10px 0;font:{"500" if i == tab else "400"} 14px Readex;color:{"var(--ink)" if i == tab else "var(--ink2)"};border-bottom:2px solid {"var(--gold)" if i == tab else "transparent"}">{t}</div>' for i, t in enumerate(tabs))
+    tb = "".join(f'<div style="flex:1;text-align:center;padding:10px 0;font:{"500" if i == tab else "400"} 14px Readex;color:{"var(--ink)" if i == tab else "var(--ink2)"};border-bottom:2px solid {"var(--ink)" if i == tab else "transparent"}">{t}</div>' for i, t in enumerate(tabs))
     head = f'''{status()}{topbar(lang, title=T(lang, "العمل", "Work"), back=True, actions=("plus",))}
 <div class="row" style="padding:0 20px;gap:8px"><span class="chip on">{icon("Briefcase", 16)}{T(lang, "شركة الواحة للمقاولات", "Al-Waha Contracting")}</span><span class="chip">{T(lang, "كل الجهات", "All employers")}</span></div>
 <div class="row" style="margin-top:10px;border-bottom:1px solid var(--hair)">{tb}</div>'''
@@ -105,8 +105,8 @@ def work(lang, tab=0):
         rows = "".join(f'<div class="line" style="min-height:54px">{icon("Timer", 20, "var(--ink2)")}<div style="flex:1"><div class="t">{T(lang, f"{h:g} ساعة", f"{h:g} hours")}</div><div class="s">{T(lang, dar, den)}، {T(lang, "25.00 $ للساعة", "USD 25.00 per hour")}</div></div><div class="amt elec">{money(int(v), "USD", lang, signed=True)}</div></div>' for dar, den, h, v in sess)
         body = f'''<div class="panel" style="padding:14px 16px;margin-top:14px">
 <div style="font:400 12.5px Readex;color:var(--ink2)">{T(lang, "أجور لك ولم تستلمها", "Wages earned, not received")}</div>
-<div class="row" style="gap:10px;margin-top:2px">{money(D.WAGE_USD, "USD", lang, size=30).replace('class="fig "', 'class="fig elec" style="font-weight:300;font-size:30px"')}<span class="tag elec">{T(lang, "خارج السيولة", "outside liquidity")}</span></div>
-<div style="font:400 12px Readex;color:var(--ink3);margin-top:2px">{T(lang, "70 ساعة × 25.00 $ = 1,750.00 $، تعادل نحو 2,292,500 د.ع بسعرك 1,310", "70 h × USD 25.00 = USD 1,750.00, about IQD 2,292,500 at your rate 1,310")}</div>
+<div class="row" style="gap:10px;margin-top:2px">{money(D.WAGE_OPEN_USD, "USD", lang, size=30).replace('class="fig "', 'class="fig elec" style="font-weight:300;font-size:30px"')}<span class="tag elec">{T(lang, "خارج السيولة", "not spendable yet")}</span></div>
+<div style="font:400 12px/1.7 Readex;color:var(--ink3);margin-top:4px">{T(lang, "تشرين الثاني: 70 ساعة × 25.00 $ = 1,750.00 $، متوقَّع نحو 5 كانون الثاني", "November: 70 h × USD 25.00 = USD 1,750.00, expected about 5 Jan")}<br>{T(lang, "كانون الأول حتى الآن: 27.5 ساعة = 687.50 $", "December so far: 27.5 h = USD 687.50")}<br>{T(lang, "المجموع نحو 3,193,125 د.ع بسعرك 1,310", "Total about IQD 3,193,125 at your rate 1,310")}</div>
 <div class="row" style="gap:10px;margin-top:12px"><div class="btn-q" style="flex:1;background:rgba(56,215,201,.12);color:var(--teal)">{icon("ArrowIn", 18, "var(--teal)")}{T(lang, "استلمت أجراً", "I received wages")}</div><div class="btn-q" style="flex:1">{icon("Timer", 18)}{T(lang, "سجّل ساعات", "Log hours")}</div></div></div>
 <div class="h2">{T(lang, "هذا الشهر: 27.5 ساعة", "This month: 27.5 hours")}<span class="act">{T(lang, "التقويم", "Calendar")}</span></div>{rows}
 <div style="padding:8px 20px;font:400 12px/1.6 Readex;color:var(--ink3)">{T(lang, "الأجر يُسجَّل لك حين تعمل، ولا يُعدّ سيولة حتى تستلمه. عند الاستلام يُغلق المستحق ولا يُحسب الدخل مرتين.", "Wages are yours when you work but are not liquidity until received. Receiving them closes the claim; income is never counted twice.")}</div>'''
@@ -138,17 +138,18 @@ def wage_receipt(lang, partial=False):
     remain = D.WAGE_USD - settled
     fx = recv_iqd - settled * D.RATE // 100  # vs carrying value at 1,310
     line = lambda l, r, c="": f'<div class="row" style="padding:7px 0;font:400 13.5px Readex"><span class="muted">{l}</span><span class="sp"></span><span class="{c}">{r}</span></div>'
-    calc = (line(T(lang, "المستحق", "Entitlement"), money(D.WAGE_USD, "USD", lang), "elec")
+    calc = (line(T(lang, "المستحق لك", "Owed to you"), money(D.WAGE_USD, "USD", lang), "elec")
             + line(T(lang, "استلمت", "Received"), money(recv_iqd, "IQD", lang))
-            + line(T(lang, "سعر الاستلام", "Rate on receipt"), T(lang, f'{num(rate)} د.ع للدولار، من المبلغين', f'IQD {num(rate)} per USD, from the two amounts'))
+            + line(T(lang, "سعر الاستلام", "Rate on receipt"), (T(lang, f'{num(rate)} د.ع للدولار، أدخلته أنت', f'IQD {num(rate)} per USD, you entered it') if partial else T(lang, f'{num(rate)} د.ع للدولار، من المبلغين', f'IQD {num(rate)} per USD, from the two amounts')))
             + line(T(lang, "يغطي من المستحق", "Covers of the entitlement"), money(settled, "USD", lang), "teal")
             + f'<div style="height:1px;background:var(--hair);margin:6px 0"></div>'
             + line(T(lang, "الباقي لك", "Still owed to you"), money(remain, "USD", lang), "elec" if remain else "teal")
-            + line(T(lang, "فرق سعر الصرف", "Exchange difference"), money(fx, "IQD", lang, signed=True) + T(lang, " (سجّلته بسعر 1,310)", " (accrued at 1,310)"), "faint"))
+            + line(T(lang, "فرق سعر الصرف", "Exchange-rate difference"), money(fx, "IQD", lang, signed=True), "faint")
+            + f'<div style="font:400 11.5px/1.6 Readex;color:var(--ink3);padding-bottom:6px">{T(lang, "سجّلنا أجرك حين عملت بسعرك 1,310، ووصلك بسعر 1,300. الفرق صغير ويُسجَّل وحده، ولا يغيّر ما استلمته.", "Your wages were recorded at your rate 1,310 when you worked and arrived at 1,300. The small difference is recorded on its own and does not change what you received.")}</div>')
     ccy_row = f'<div class="row" style="gap:22px;padding:0 20px"><span class="radio"><i></i>{T(lang, "بالدولار", "In USD")}</span><span class="radio on"><i></i>{T(lang, "بالدينار", "In IQD")}</span></div>'
     return f'''{status()}{topbar(lang, title=T(lang, "استلام أجر", "Receive wages"), back=True, actions=())}
 <div class="panel" style="padding:12px 16px;margin-top:4px"><div class="row" style="gap:10px">{icon("Briefcase", 20, "var(--ink2)")}<div style="flex:1"><div style="font:500 14px Readex">{T(lang, "شركة الواحة للمقاولات", "Al-Waha Contracting")}</div>
-<div style="font:400 12px Readex;color:var(--ink3)">{T(lang, "70 ساعة في تشرين الثاني × 25.00 $", "70 h in November × USD 25.00")}</div></div><div style="text-align:end">{money(D.WAGE_USD, "USD", lang)}<div style="font:400 11px Readex;color:var(--elec)">{T(lang, "لك ولم تستلمه", "yours, not received")}</div></div></div></div>
+<div style="font:400 12px Readex;color:var(--ink3)">{T(lang, "70 ساعة في تشرين الثاني × 25.00 $", "70 h in November × USD 25.00")}</div></div><div style="text-align:end">{money(D.WAGE_USD, "USD", lang)}<div style="font:400 11px Readex;color:var(--elec)">{T(lang, "لك ولم تستلمه", "yours, not received yet")}</div></div></div></div>
 <div style="padding:16px 20px 8px;font:400 13px Readex;color:var(--ink2)">{T(lang, "بأي عملة استلمت؟", "Which currency did you receive?")}</div>{ccy_row}
 <div style="padding:14px 20px 0;font:400 13px Readex;color:var(--ink2)">{T(lang, "المبلغ الذي وصلك فعلاً", "The amount you actually received")}</div>
 <div class="row" style="padding:0 20px;gap:10px;align-items:baseline"><bdi dir="ltr" class="fig" style="font:300 44px Saira">{num(recv_iqd)}</bdi><span style="font:400 16px Readex;color:var(--ink3)">{T(lang, "د.ع", "IQD")}</span></div>
@@ -162,9 +163,9 @@ def build():
     return {
         "02-quick-add": page([(quick_add("ar"), "ar", "الإضافة السريعة: مصروف"), (quick_add("en", ccy="USD"), "en", "Quick Add (English, USD selected)")],
                              "Quick Add: type, amount with live separators, radio currency, account chips, recent categories, date default; keypad; one Save."),
-        "03-accounts": page([(account_detail("ar"), "ar", "صفحة الحساب"), (new_account("ar"), "ar", "حساب جديد (4 حقول)")],
+        "03-accounts": page([(account_detail("ar"), "ar", "صفحة الحساب"), (new_account("ar"), "ar", "حساب جديد (4 حقول)"), (new_account("en"), "en", "New account (English)")],
                             "Accounts: actions first (add, spend, transfer), plain history; a new account needs name, type, currency, current amount."),
-        "04-work": page([(work("ar", 0), "ar", "العمل: الساعات والأجور"), (work("ar", 1), "ar", "العمل: مصاريف تُسترد")],
+        "04-work": page([(work("ar", 0), "ar", "العمل: الساعات والأجور"), (work("ar", 1), "ar", "العمل: مصاريف تُسترد"), (work("en", 0), "en", "Work: hours and wages (English)")],
                         "Work hours and a separate area for employer-reimbursable expenses (never wages, never liquidity)."),
         "05-wage-fx": page([(wage_receipt("ar"), "ar", "استلام أجر بالدينار مقابل مستحق بالدولار"), (wage_receipt("en", partial=True), "en", "Partial receipt in IQD (English)")],
                            "Mandatory scenario: 70 h × USD 25 = USD 1,750 earned; received in IQD; compared through the rate; remaining and FX difference shown."),

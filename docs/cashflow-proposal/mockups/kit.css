@@ -22,7 +22,7 @@ body { font-family: Readex, sans-serif; color: var(--ink); -webkit-font-smoothin
 .cap { font: 400 12px/1.4 Readex; color: #6b7280; padding-top: 8px; text-align: center; direction: ltr; }
 .cap b { color: #9aa3b2; font-weight: 500; }
 
-.phone { width: 412px; height: 892px; position: relative; overflow: hidden; border-radius: 28px;
+.phone { width: 412px; height: 892px; position: relative; overflow: hidden; border-radius: 28px; isolation: isolate;
   background: radial-gradient(120% 60% at 50% -10%, rgba(217,182,112,.10), transparent 60%),
               radial-gradient(90% 50% at 100% 100%, rgba(94,155,255,.06), transparent 70%), var(--void);
   box-shadow: 0 0 0 1px #1a1f29; }
@@ -37,7 +37,7 @@ body { font-family: Readex, sans-serif; color: var(--ink); -webkit-font-smoothin
 .teal { color: var(--teal); } .gold { color: var(--gold); } .elec { color: var(--elec); } .coral { color: var(--coral); }
 .row { display: flex; align-items: center; }
 .sp { flex: 1; }
-.ico { width: 22px; height: 22px; flex: none; }
+.ico { width: 22px; height: 22px; flex: none; display: inline-block; vertical-align: middle; }
 .ico svg { width: 100%; height: 100%; display: block; }
 
 .topbar { height: 52px; display: flex; align-items: center; padding: 0 16px; gap: 6px; }
@@ -51,14 +51,14 @@ body { font-family: Readex, sans-serif; color: var(--ink); -webkit-font-smoothin
 
 .chip { height: 34px; padding: 0 14px; border-radius: 17px; display: inline-flex; align-items: center; gap: 6px;
   font: 400 13px Readex; color: var(--ink2); background: rgba(255,255,255,.045); white-space: nowrap; }
-.chip.on { color: var(--ink); background: rgba(56,215,201,.10); box-shadow: inset 0 0 0 1px rgba(56,215,201,.55); }
+.chip.on { color: var(--ink); background: rgba(238,236,230,.08); box-shadow: inset 0 0 0 1px rgba(238,236,230,.55); }
 .chips { display: flex; gap: 8px; padding: 0 20px; overflow: hidden; }
 
 .radio { display: inline-flex; gap: 6px; align-items: center; font: 500 14px Readex; color: var(--ink2); }
 .radio i { width: 18px; height: 18px; border-radius: 9px; box-shadow: inset 0 0 0 2px var(--ink3); display: inline-block; position: relative; }
 .radio.on { color: var(--ink); }
-.radio.on i { box-shadow: inset 0 0 0 2px var(--teal); }
-.radio.on i::after { content: ""; position: absolute; inset: 4px; border-radius: 5px; background: var(--teal); }
+.radio.on i { box-shadow: inset 0 0 0 2px var(--ink); }
+.radio.on i::after { content: ""; position: absolute; inset: 4px; border-radius: 5px; background: var(--ink); }
 
 .line { display: flex; align-items: center; gap: 14px; padding: 10px 20px; min-height: 60px; }
 .line .t { font: 400 15px Readex; }
@@ -77,7 +77,7 @@ body { font-family: Readex, sans-serif; color: var(--ink); -webkit-font-smoothin
 .tag.elec { color: var(--elec); background: rgba(94,155,255,.12); }
 .tag.teal { color: var(--teal); background: rgba(56,215,201,.10); }
 .tag.coral { color: var(--coral); background: rgba(255,110,122,.12); }
-.tag.gold { color: var(--gold); background: rgba(217,182,112,.12); }
+.tag.gold { color: var(--ink); background: rgba(238,236,230,.08); } /* gold is never a tag: kept as neutral */
 .scrim { position: absolute; inset-inline: 0; bottom: 0; height: 250px; pointer-events: none;
   background: linear-gradient(180deg, rgba(5,7,12,0) 0, rgba(5,7,12,.88) 60px, #05070C 105px); }
 .sheet { position: absolute; inset-inline: 0; bottom: 0; border-radius: 28px 28px 0 0; background: #0E131C;

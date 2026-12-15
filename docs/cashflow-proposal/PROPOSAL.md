@@ -53,20 +53,29 @@ exact.
 **Name.** `CASH FLOW`, a Latin wordmark in every language. Its Arabic companion line is
 «مركز قيادة أموالك» (the English line on the splash: "Your personal money command center").
 
-**Mark.** A pool seen in section.
+**Mark.** A basin seen in section: the shape of a pool or a river bed, with no ring.
 - On one side of a gold vertical **Now line** the water is lit teal: money already recorded.
 - On the other side the surface is a dotted blue line: money expected.
 - A bead sits where the Now line meets the water.
 
-The mark draws the product's one rule, real versus expected, and reads at 24 px. It contains no
-initials, person or place. It does not mirror between languages: the lit side sits on the right,
-which is the past side in Arabic, the default language.
+The mark draws the product's one rule, real versus expected. It reads at 24 px and in one colour
+(themed icons), and contains no initials, person or place. It does not mirror between languages:
+the lit side sits on the right, which is the past side in Arabic, the default language.
+
+A first ringed version read as a gauge or a pie chart in the design review and was redrawn.
+
+**Wordmark.** Saira, tracked about 0.12 em. The same gold hairline separates CASH and FLOW, so the
+wordmark carries the mark's Now line.
 
 **Launcher icon.** Adaptive icon: the mark on a graphite field, plus a monochrome layer for
 themed icons. Launcher label: "CASH FLOW".
 
-**Splash.** The mark, the wordmark, one line of trust («مشفّر على هذا الهاتف، بلا إنترنت»).
-`mockups/png/00-splash.png`.
+**Splash.** Android's own launch screen (the SplashScreen API, used on every supported version):
+- the mark as an animated vector icon inside the system's icon circle;
+- the wordmark as the branding image;
+- one line of trust («مشفّر على هذا الهاتف، بلا إنترنت»).
+
+There is no second, custom splash screen after the system one. See `mockups/png/00-splash.png`.
 
 **Where the brand changes** (user-facing only):
 - launcher name and icon;
@@ -115,6 +124,10 @@ the user must uninstall, which destroys the data unless a backup exists. A stabl
 
 These pairs fail under colour-vision deficiency. Shape (solid, dotted, hatch) always carries the
 meaning too.
+
+**Selected states** (chips, radio buttons, tabs) are ivory, never teal or gold. This keeps teal
+for "spendable" and gold for "now and your hand". A lint rule in the codebase will forbid Teal and
+Gold outside their approved components.
 
 **Typography.**
 - **Saira** with tabular figures for every amount, keypad and chart scale.
@@ -210,8 +223,9 @@ From top to bottom:
 1. **Reading.**
    - Available liquidity, one number: **8,785,200 د.ع**.
    - Its composition: 8,235,000 د.ع plus 420.00 $ at your rate of 1,310, dated.
-   - What it **excludes**: 2,677,500 د.ع that is yours but not received (unpaid wages, claims, a loan
-     to Karim).
+   - **What is left after the next 30 days of bills:** 4,610,200 د.ع (bills 4,175,000).
+   - What it **excludes**: 3,578,125 د.ع that is yours but not received. That is wages of
+     $1,750 + $687.50, refunds of 185,000 and a loan to Karim of 200,000, each listed on tap.
    - A compact ○ د.ع ○ $ switch changes the display currency; records keep their own currency.
 2. **The river.**
    - Recorded liquidity for the last 30 days is lit teal water on a **zero baseline**.
@@ -219,7 +233,12 @@ From top to bottom:
    - The gold Now line carries the **Now bead**: the owner's "central bubble", here meaning
      liquidity only.
    - Pins mark large known events; hollow pins are uncertain ones.
-   - A one-line legend explains it: "Height is your liquidity. Lit is recorded, mist is expected."
+   - Exact readings sit on dark plates where the river starts and where the expected path ends; no
+     figure is ever set on the water.
+   - The **gold Now line** continues from the bead down to the Quick Add hub, behind every panel.
+     Adding money literally pours into "now".
+   - A one-line legend, shown on first run only, explains the river: "Height is your liquidity. Lit
+     is recorded, mist is expected."
 3. **Account pools.**
    - Equal 60 dp circles in the user's own order. Fill height = balance ÷ the largest liquid balance.
    - The exact amount and currency are printed **below** the glass.
@@ -227,8 +246,8 @@ From top to bottom:
      pool. Past six pools comes "All accounts (n)".
    - Sizing bubbles by value was rejected: land against a wallet is 243:1, which leaves the wallet
      an untappable dot, and area is read inaccurately.
-4. **Wealth tiers.** One line by "how soon it becomes cash": available now 8,785,200 · yours not
-   received 2,677,500 · long-term 55,343,000 · you owe −7,593,000 → **net 59,212,700 د.ع**
+4. **Wealth tiers.** One line by "how soon it becomes cash": available now 8,785,200 · owed to you
+   3,578,125 · long-term 55,343,000 · you owe −7,593,000 → **net 60,113,325 د.ع**
    ("includes estimates"). Each total is computed once, so nothing is double counted.
 5. **Alert (only when needed),** worded as a condition with a date: "If wages are 20 days late,
    liquidity may fall below your 1,500,000 floor on 15 Jan".
@@ -314,8 +333,11 @@ Food (often already preselected from recents), Save. Undo stays for 6 seconds.
 ![Work](mockups/png/04-work.png)
 
 **Hours and wages tab.**
-- "Wages earned, not received": **1,750.00 $** with the tag *outside liquidity*.
-- Its derivation: "70 h × 25.00 $, about 2,292,500 د.ع at your rate".
+- "Wages earned, not received": **2,437.50 $** with the tag *not spendable yet*.
+- Broken down so it reconciles with the sessions listed:
+  - November: 70 h × 25.00 $ = 1,750.00 $, expected about 5 Jan;
+  - December so far: 27.5 h = 687.50 $;
+  - total about 3,193,125 د.ع at your rate.
 - Two actions: **I received wages** and **Log hours**.
 - Sessions list, with a calendar view.
 - One sentence explains why wages are never counted twice.
@@ -396,7 +418,7 @@ rent made that misleading.
 - A horizon selector: 1 / 3 / 6 / 12 months. Daily resolution up to 3 months, weekly to 6, monthly
   to 12.
 - The headline is rounded and qualified: "about 4.1 million د.ع on 15 Mar (realistic)", with
-  **confidence stated as a count**: "4 of 11 flows uncertain".
+  **confidence stated as a count**: "4 of 11 items uncertain".
 
 **The river.**
 - 14 recorded days lit, then the realistic path dashed.
@@ -471,7 +493,8 @@ Every class also has a purchase date, cost basis with fees, and the original cur
 **For each holding:**
 - cost;
 - current value at **your latest price or valuation, with its date and source**;
-- unrealised and realised gain (FIFO, as today);
+- paper gain (unrealised) and realised gain (FIFO, as today), in ivory with ▲/▼, never teal: teal
+  means spendable money only;
 - dividends and distributions;
 - history.
 
@@ -497,8 +520,10 @@ instead of cost?
 - No live prices are fetched, because the app has no internet permission.
 
 **My stocks.**
-- Holdings with quantity, average cost and your latest price, plus value and unrealised gain
+- Holdings with quantity, average cost and your latest price, plus value and paper gain
   (+60,000 for BBOB).
+- Prices always carry their unit ("0.30 د.ع للسهم", "IQD 10 a share"). Decimals are trimmed, so
+  "10.000" can never be read as ten thousand.
 - Dividends this year.
 - Actions: Buy, Sell, Dividend, Bonus issue.
 - Share prices keep three decimals, because a share can trade below one dinar. Values round to whole
@@ -520,6 +545,11 @@ Data realities are in §25.
   - currency;
   - month or a custom date range.
 - Month summary: spent / received.
+- **The Now line in history.**
+  - The next expected items (a recurring instalment, wages "not certain") sit **above** a gold
+    "Now · 8,785,200" divider, in dotted blue.
+  - Recorded history continues below the divider.
+  - The same real-versus-expected rule holds as on Home.
 - Date groups with plain rows:
   - Transfers between your own accounts are neutral and never counted as spending.
   - Work hours are blue: yours, not received.
@@ -671,6 +701,8 @@ jumps to Home while an intermediate step exists.
 - Forecast: `07-forecast`.
 - Activity: `11-activity`.
 - Splash: `00-splash`.
+- Also in English: Accounts (`03`), Work (`04`), Planning (`06`), What if (`08`), Investing (`09`),
+  ISX My stocks (`10`), Library (`12`), Settings (`13`).
 
 **Rules.**
 - **Time follows reading direction.** In Arabic the past is on the right and the future on the left,
@@ -964,3 +996,64 @@ cycles and two review loops, and are not best cases.
 - for the library: allowing network access to primary-text sites in this environment, plus a named
   scholar reviewer;
 - for ISX v2: written terms or confirmation from ISX if more than personal-use import is wanted.
+
+---
+
+## Appendix A: independent design reviews and what changed
+
+Both reviews were made by independent agents on the rendered mockups (`mockups/png/`), not on
+descriptions. Full reports: `research/review_first_time_user.md` and
+`research/review_creative_director.md`.
+
+| Review | Verdict on the first draft | Findings |
+|---|---|---|
+| First-time user, no accounting knowledge (Arabic first, also English) | Activity was the clearest screen. Home was understandable but could mislead: the large number read as fully spendable despite 4,175,000 of bills due within 30 days. | 24 (1 blocker, 16 major, 7 minor) |
+| Critical creative director | "Partly distinctive". The signature carried Home, Forecast and What-if; other screens fell back to stock lists and forms. | 10 ranked changes |
+
+**Changed after the reviews** (round 2 of the mockups):
+- **Blocker:** the USD keypad now has a decimal key.
+- **Figures that did not reconcile:**
+  - Unpaid wages now include December's hours.
+  - "Owed to you" is broken down.
+  - The ISX gain is the same on Investing and ISX (+50,000).
+  - The what-if case now matches the conservative assumption (20 days late).
+- **Honest charts:**
+  - Values below zero are drawn below the zero line, hatched coral.
+  - The first breach of the floor is marked △ with its date.
+  - The floor value sits on a plate, and both edges of the band are drawn.
+  - The Home river reaches the alert's date, with exact readings at both ends.
+  - "Today" sits under the Now bead.
+- **Signature extended:**
+  - A real gold Now line runs from the bead to the Quick Add hub.
+  - Activity shows expected items above a gold Now divider.
+  - Investing marks stale valuations and excludes unvalued holdings explicitly.
+- **Colour roles enforced:**
+  - Selected states are ivory.
+  - Gold is no longer used for tags or tab underlines.
+  - Paper gains are ivory with ▲/▼ instead of teal.
+- **Navigation:**
+  - Labels sit radially outside their own icons, so none can be read as a neighbour's label.
+  - Tools is a labelled button in the top bar, not only a gesture.
+- **Brand:**
+  - The mark was redrawn as a basin, with no ring.
+  - The wordmark carries the gold Now hairline.
+  - The splash uses the system SplashScreen API, with no second splash.
+- **Words:**
+  - "Paper gain" replaces "unrealised".
+  - "Owed to you" replaces "entitlement".
+  - "Items" replaces "flows".
+  - "Safety floor" is explained.
+  - Share prices carry their unit and trimmed decimals.
+  - The FX difference is explained in one sentence.
+- **Rendering defects fixed:** the oversized icon on the account page, the missing-glyph box in the
+  daily verse, the English text collisions, and the Arabic comma in English.
+- **English coverage:** 8 more screens have an English version.
+
+**Recommended but left for implementation** (they need real components or motion, not static
+mockups):
+- the scrub cursor on the river, with haptics;
+- the saved amount travelling along the Now line into the bead;
+- a Naskh Qur'an font for verses (Readex lacks Qur'anic marks; Amiri Quran is OFL);
+- Activity as a full vertical river with end-of-day balances;
+- goal "pools" in Planning;
+- Roborazzi screenshot tests of every screen at font scales 1.0, 1.3 and 2.0.
