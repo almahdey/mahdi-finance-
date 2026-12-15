@@ -1,0 +1,392 @@
+name: android
+
+on:
+  push:
+    branches: [ 'claude/**', 'main' ]
+    paths-ignore: [ 'docs/**', '**.md' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Money oracle — 81 golden vectors + 20,000 random cases (independent Python implementation)
+        run: python3 tools/money_oracle/verify_money_vectors.py docs/blueprint/vectors/money_fx_v1.json --random 20000
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Maven Central mirror (runners get HTTP 429 from repo.maven.apache.org)
+        run: mkdir -p ~/.gradle/init.d && cp tools/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+
+      - name: Core engines — golden vectors, properties, ledger workflows
+        run: ./gradlew -p core test --stacktrace
+
+      # Stable signing: one secret (MAHDI_SIGNING_SEED) deterministically yields the same key and
+      # certificate on every run, so new APKs install as updates. Without it, each run is signed
+      # with a fresh debug key and installing a newer APK requires uninstalling (data loss).
+      - name: Signing key (only if the MAHDI_SIGNING_SEED secret exists)
+        env:
+          MAHDI_SIGNING_SEED: ${{ secrets.MAHDI_SIGNING_SEED }}
+        run: |
+          if [ -n "$MAHDI_SIGNING_SEED" ]; then
+            python3 -c "import cryptography" 2>/dev/null || python3 -m pip install --quiet --user --break-system-packages "cryptography>=42"
+            PW=$(openssl rand -hex 24)
+            echo "::add-mask::$PW"
+            python3 tools/signing/derive_keystore.py "$RUNNER_TEMP/mahdi.p12" "$PW"
+            echo "MAHDI_KEYSTORE_PATH=$RUNNER_TEMP/mahdi.p12" >> "$GITHUB_ENV"
+            echo "MAHDI_KEYSTORE_PASSWORD=$PW" >> "$GITHUB_ENV"
+          else
+            echo "stable signing key: no (per-run debug key)"
+          fi
+
+      - name: App — unit tests, debug + release APKs, lint
+        run: ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease :app:lintDebug --stacktrace
+
+      - name: Test and lint summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = s = 0
+          for p in glob.glob("core/*/build/test-results/test/*.xml") + glob.glob("app/build/test-results/testDebugUnitTest/*.xml"):
+              r = ET.parse(p).getroot()
+              t += int(r.get("tests", 0)); f += int(r.get("failures", 0)); e += int(r.get("errors", 0)); s += int(r.get("skipped", 0))
+          print(f"JVM tests: {t} run, {f} failed, {e} errors, {s} skipped")
+          for p in glob.glob("app/build/reports/lint-results-debug.xml") + glob.glob("app/build/intermediates/lint_intermediate_text_report/**/*.xml", recursive=True)[:0]:
+              issues = ET.parse(p).getroot().findall("issue")
+              from collections import Counter
+              print("lint:", dict(Counter(i.get("severity") for i in issues)))
+              for i in issues:
+                  if i.get("severity") in ("Error", "Fatal"):
+                      loc = i.find("location")
+                      print(" ", i.get("severity"), i.get("id"), (loc.get("file").split("/app/")[-1] + ":" + str(loc.get("line"))) if loc is not None else "", "-", i.get("message")[:160])
+          PY
+
+      - name: APK checksum
+        run: |
+          mkdir -p apk-out
+          cp app/build/outputs/apk/release/*.apk apk-out/mahdi-finance-${{ github.run_number }}.apk
+          cp app/build/outputs/apk/debug/*.apk apk-out/mahdi-finance-${{ github.run_number }}-debug.apk
+          (cd apk-out && sha256sum *.apk | tee SHA256SUMS.txt)
+          ls -l apk-out
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v5
+        with:
+          name: mahdi-finance-${{ github.run_number }}
+          path: apk-out/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload test and lint reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: reports-${{ github.run_number }}
+          path: |
+            core/*/build/reports/tests/
+            core/*/build/test-results/
+            app/build/reports/
+            app/build/test-results/
+            app/schemas/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  device-tests:
+    # Real Room + SQLCipher + SQL triggers + posting service on an Android 16 (API 36) emulator.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Maven Central mirror (runners get HTTP 429 from repo.maven.apache.org)
+        run: mkdir -p ~/.gradle/init.d && cp tools/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+
+      - name: Build the debug and test APKs before the emulator starts
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace || (sleep 60 && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace)
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Instrumented tests on emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          # Each line runs on its own. The instrumented suite runs on the debug build (a test APK
+          # cannot rely on library code R8 removed from the app); the shipped release APK is then
+          # driven end to end by tools/ci/release_smoke.py.
+          script: |
+            adb logcat -c
+            ./gradlew :app:connectedDebugAndroidTest --stacktrace || touch device-gradle-failed
+            adb logcat -d -b crash > device-crash.txt || true
+            adb logcat -d -s System.out:I > device-stdout.txt || true
+            ./gradlew :app:installDebug :app:installDebugAndroidTest
+            adb shell am instrument -w -e tbk18 export -e class com.mahdi.finance.CrossDeviceTest#exportForCrossDevice com.mahdi.finance.test/androidx.test.runner.AndroidJUnitRunner | tee tbk18-export.txt
+            mkdir -p tbk18
+            adb pull /data/local/tmp/tbk18.mfbk tbk18/tbk18.mfbk
+            adb pull /data/local/tmp/tbk18.expected.json tbk18/tbk18.expected.json
+            adb uninstall com.mahdi.finance.test
+            ./gradlew :app:assembleRelease --stacktrace
+            python3 tools/ci/release_smoke.py app/build/outputs/apk/release/app-release.apk 2>&1 | tee release-smoke.txt
+
+      - name: Device test summary
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          t = f = e = 0
+          for p in glob.glob("app/build/outputs/androidTest-results/connected/**/*.xml", recursive=True):
+              r = ET.parse(p).getroot()
+              for s in ([r] if r.tag == "testsuite" else r.findall("testsuite")):
+                  t += int(s.get("tests", 0)); f += int(s.get("failures", 0)); e += int(s.get("errors", 0))
+                  for c in s.findall("testcase"):
+                      bad = c.find("failure") if c.find("failure") is not None else c.find("error")
+                      print(("FAIL " if bad is not None else "pass ") + c.get("classname", "").split(".")[-1] + "." + c.get("name", ""))
+                      if bad is not None:
+                          print("\n".join((bad.text or bad.get("message", "")).splitlines()[:80]))
+          print(f"device tests: {t} run, {f} failed, {e} errors")
+          import os, sys
+          if os.path.exists("device-crash.txt") and os.path.getsize("device-crash.txt"):
+              print("--- crash buffer ---"); print(open("device-crash.txt").read()[:6000])
+          if os.path.exists("device-stdout.txt"):
+              for line in open("device-stdout.txt", errors="replace"):
+                  if "BACKUP_KDF" in line: print(line.strip())
+          smoke = open("release-smoke.txt").read() if os.path.exists("release-smoke.txt") else ""
+          print(smoke[-3000:] if smoke else "release smoke: not run")
+          ok = t > 0 and f == 0 and e == 0 and not os.path.exists("device-gradle-failed") and "RELEASE SMOKE: PASS" in smoke
+          sys.exit(0 if ok else 1)
+          PY
+
+      - name: Upload TBK-18 archive
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: tbk18-${{ github.run_number }}
+          path: tbk18/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Upload device test reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: device-reports-${{ github.run_number }}
+          path: |
+            app/build/reports/androidTests/
+            app/build/outputs/androidTest-results/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  cross-device:
+    # TBK-18: the archive exported on the API 36 emulator is restored on a separate, fresh
+    # emulator (API 37 when an image is published) that shares nothing with it but the file
+    # and the passphrase.
+    needs: device-tests
+    # Runs whenever the export step produced an archive, even if another device test failed.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Maven Central mirror (runners get HTTP 429 from repo.maven.apache.org)
+        run: mkdir -p ~/.gradle/init.d && cp tools/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+
+      - name: Build the debug and test APKs before the emulator starts
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace || (sleep 60 && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace)
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/download-artifact@v5
+        with:
+          name: tbk18-${{ github.run_number }}
+          path: tbk18
+
+      - name: Pick an API 37 system image (API 36 if none is published)
+        id: pick
+        run: |
+          imgs=$("$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --list 2>/dev/null | grep -oE 'system-images;android-37[^;]*;google_apis;x86_64' | sort -u || true)
+          echo "$imgs"
+          img=$(echo "$imgs" | grep -E 'android-37(\.0)?;' | head -1 || true)
+          [ -z "$img" ] && img=$(echo "$imgs" | head -1)
+          if [ -n "$img" ]; then api=$(echo "$img" | cut -d';' -f2 | sed 's/^android-//'); else api=36; fi
+          echo "restore device: API $api"
+          echo "api=$api" >> "$GITHUB_OUTPUT"
+
+      - name: Restore on a fresh emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ steps.pick.outputs.api }}
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            ./gradlew :app:installDebug :app:installDebugAndroidTest
+            adb push tbk18/tbk18.mfbk /data/local/tmp/tbk18.mfbk
+            adb push tbk18/tbk18.expected.json /data/local/tmp/tbk18.expected.json
+            adb shell am instrument -w -e tbk18 import -e class com.mahdi.finance.CrossDeviceTest#importOnFreshDevice com.mahdi.finance.test/androidx.test.runner.AndroidJUnitRunner | tee tbk18-import.txt
+            adb shell cat /data/local/tmp/tbk18.result > tbk18-result.txt || true
+
+      - name: TBK-18 result
+        if: always()
+        run: |
+          echo "export device: API 36; restore device: API ${{ steps.pick.outputs.api }}"
+          echo "archive sha256: $(sha256sum tbk18/tbk18.mfbk | cut -c1-64)"
+          tail -40 tbk18-import.txt || true
+          cat tbk18-result.txt || true
+          grep -q "TBK18 PASS" tbk18-result.txt
+
+  screens:
+    # Screenshots of the real debug build on a phone-size emulator, Arabic then English, for
+    # design review. Published as a rolling pre-release per branch (images only, no APK).
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: gradle/actions/setup-gradle@v5
+
+      - name: Maven Central mirror (runners get HTTP 429 from repo.maven.apache.org)
+        run: mkdir -p ~/.gradle/init.d && cp tools/ci/maven-mirror.init.gradle.kts ~/.gradle/init.d/
+
+      - name: Build the debug and test APKs before the emulator starts
+        run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace || (sleep 60 && ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest --stacktrace)
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Screenshot tour (Arabic, English)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: |
+            adb shell settings put global sysui_demo_allowed 1
+            adb shell am broadcast -a com.android.systemui.demo -e command enter
+            adb shell am broadcast -a com.android.systemui.demo -e command clock -e hhmm 0941
+            adb shell am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false
+            adb shell am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e mobile show -e datatype none -e level 4
+            adb shell am broadcast -a com.android.systemui.demo -e command notifications -e visible false
+            ./gradlew :app:installDebug :app:installDebugAndroidTest
+            adb shell am instrument -w -e tour ar -e class com.mahdi.finance.ScreenshotTour com.mahdi.finance.test/androidx.test.runner.AndroidJUnitRunner | tee tour-ar.txt
+            adb shell pm clear com.mahdi.finance
+            adb shell am instrument -w -e tour en -e class com.mahdi.finance.ScreenshotTour com.mahdi.finance.test/androidx.test.runner.AndroidJUnitRunner | tee tour-en.txt
+            mkdir -p screens
+            adb pull /data/local/tmp/screens/. screens/
+            adb logcat -d -b crash > screens-crash.txt || true
+
+      - name: Tour result
+        if: always()
+        run: |
+          tail -30 tour-ar.txt tour-en.txt || true
+          cat screens-crash.txt 2>/dev/null | head -80 || true
+          ls -l screens || true
+          n=$(ls screens/*.png 2>/dev/null | wc -l); echo "screenshots: $n"
+          grep -q "^OK (1 test)" tour-ar.txt && grep -q "^OK (1 test)" tour-en.txt
+
+      - name: Publish screenshots
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ls screens/*.png >/dev/null 2>&1 || exit 0
+          TAG="screens-${GITHUB_REF_NAME//\//-}"
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
+          gh release create "$TAG" screens/*.png --prerelease --target "$GITHUB_SHA" \
+            --title "Screenshots · ${GITHUB_REF_NAME} · ${GITHUB_SHA::7}" \
+            --notes "Real screenshots of the debug build at ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER}), Pixel 6 size, Arabic and English."
+
+  preview-release:
+    # Rolling pre-release per branch so the APK can be downloaded directly on the phone.
+    # Published only when the build and the on-device tests both pass.
+    if: github.event_name == 'push'
+    needs: [ build, device-tests ]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: mahdi-finance-${{ github.run_number }}
+          path: apk
+
+      - name: Publish pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="preview-${GITHUB_REF_NAME//\//-}"
+          rm -f apk/*-debug.apk
+          (cd apk && sha256sum mahdi-finance-*.apk > SHA256SUMS.txt)
+          gh release delete "$TAG" --cleanup-tag --yes 2>/dev/null || true
+          {
+            echo "Automated pre-release from \`${GITHUB_REF_NAME}\` at ${GITHUB_SHA::7} (run ${GITHUB_RUN_NUMBER})."
+            echo
+            echo "Install: open this page on the phone, download the APK, allow installs from this source, open it."
+            echo
+            echo '```'; cat apk/SHA256SUMS.txt; echo '```'
+          } > notes.md
+          gh release create "$TAG" apk/mahdi-finance-*.apk apk/SHA256SUMS.txt --prerelease --target "$GITHUB_SHA" \
+            --title "MAHDI FINANCE V1.0 preview · build ${GITHUB_RUN_NUMBER}" --notes-file notes.md

@@ -1,0 +1,5 @@
+eff_large_wordlist.txt: the EFF Large Wordlist for Passphrases (7,776 words),
+by the Electronic Frontier Foundation, https://www.eff.org/dice
+Licensed under the Creative Commons Attribution 3.0 United States licence (CC BY 3.0 US).
+Copied word-for-word (dice numbers removed) from the xkcdpass 1.30.0 distribution.
+SHA-256 of this file's word list: 6d557f0693958fb5e650b68b5bee585eb82cf4da32965505c789e924743bc522
