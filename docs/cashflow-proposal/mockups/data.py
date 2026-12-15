@@ -52,7 +52,7 @@ DEBTS = [
     dict(ar="لأخي", en="Owed to my brother", val=393_000, usd=30_000),
 ]
 OWE = sum(d["val"] for d in DEBTS)  # 7,593,000
-NET = LIQUID + OWED_TO_YOU + LONG_TERM - OWE  # 59,212,700
+NET = LIQUID + OWED_TO_YOU + LONG_TERM - OWE  # 60,113,325
 
 # ISX holdings (illustrative prices; IQD per share has 3 decimals, values round to whole dinars).
 ISX = [
