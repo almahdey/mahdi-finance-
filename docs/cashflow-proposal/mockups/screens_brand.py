@@ -1,0 +1,59 @@
+"""CASH FLOW brand board and splash (design proposal)."""
+from kit import *  # noqa
+
+
+def splash(lang):
+    return f'''{status()}
+<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px">
+<div style="filter:drop-shadow(0 0 30px rgba(217,182,112,.25))">{logo_mark(132)}</div>
+<div style="font:500 26px Saira;letter-spacing:.32em;margin-inline-start:.32em" dir="ltr">CASH FLOW</div>
+<div style="font:400 14px Readex;color:var(--ink2)">{T(lang, "مركز قيادة أموالك", "Your personal money command center")}</div></div>
+<div style="position:absolute;bottom:46px;left:0;right:0;text-align:center;font:400 11.5px Readex;color:var(--ink3)">{T(lang, "مشفّر على هذا الهاتف، بلا إنترنت", "Encrypted on this phone, no internet")}</div>'''
+
+
+def board():
+    sw = [("#05070C", "Void", "الخلفية"), ("#131925", "Graphite", "السطوح"), ("#EEECE6", "Ivory", "النص"),
+          ("#D9B670", "Gold", "الآن ويدك: الزر، خط الآن"), ("#38D7C9", "Teal", "سيولة متاحة"), ("#5E9BFF", "Electric", "ليس حقيقياً بعد"),
+          ("#A4AAB6", "Stone", "استثمارات"), ("#646C80", "Slate hatch", "ما عليك"), ("#FF6E7A", "Coral", "تنبيه فقط")]
+    swh = "".join(f'<div style="width:150px"><div style="height:64px;border-radius:14px;background:{c};box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)"></div>'
+                  f'<div style="font:500 13px Readex;margin-top:6px;color:#EEECE6">{n} <span style="color:#8A92A0;font:400 11px Saira">{c}</span></div><div style="font:400 12px Readex;color:#A4AAB6" dir="rtl">{r}</div></div>' for c, n, r in sw)
+    icon_tile = lambda s, r: f'<div style="width:{s}px;height:{s}px;border-radius:{r}px;background:radial-gradient(120% 90% at 50% 0%, #1B2231, #05070C 70%);display:grid;place-items:center;box-shadow:0 0 0 1px rgba(255,255,255,.08)">{logo_mark(int(s * .62))}</div>'
+    return f'''<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="../kit.css"></head><body>
+<div style="width:1500px;padding:48px;background:#05070C;color:#EEECE6">
+<div style="display:flex;gap:60px;align-items:center">
+  <div style="display:flex;flex-direction:column;align-items:center;gap:20px;width:420px">{logo_mark(220)}
+    <div style="font:500 40px Saira;letter-spacing:.3em" dir="ltr">CASH FLOW</div>
+    <div style="font:400 18px Readex;color:#A4AAB6" dir="rtl">مركز قيادة أموالك</div></div>
+  <div style="flex:1">
+    <div style="font:500 22px Readex;margin-bottom:10px">The mark</div>
+    <div style="font:400 15px/1.7 Readex;color:#A4AAB6;max-width:760px">A pool seen in section. On one side of the gold <b style="color:#F4DFA8">Now line</b> the water is lit teal: money already recorded. On the other side the surface is a dotted blue line: money expected, not yet real. The bead where the line meets the water is the present balance. The mark draws the product's single rule (real versus expected) and works at 24 px. It carries no initials and no personal reference.</div>
+    <div style="display:flex;gap:28px;align-items:flex-end;margin-top:28px">{icon_tile(192, 44)}{icon_tile(108, 26)}{icon_tile(64, 16)}<div style="width:48px;height:48px;border-radius:24px;overflow:hidden">{icon_tile(48, 24)}</div>
+      <div style="font:400 13px/1.6 Readex;color:#8A92A0;max-width:300px">Adaptive launcher icon: foreground mark on a graphite field; monochrome layer for themed icons; label "CASH FLOW" in every language.</div></div>
+  </div></div>
+<div style="height:1px;background:rgba(255,255,255,.08);margin:40px 0"></div>
+<div style="font:500 22px Readex;margin-bottom:16px">Colour roles (one meaning each)</div>
+<div style="display:flex;flex-wrap:wrap;gap:22px">{swh}</div>
+<div style="height:1px;background:rgba(255,255,255,.08);margin:40px 0"></div>
+<div style="display:flex;gap:60px">
+ <div style="flex:1"><div style="font:500 22px Readex;margin-bottom:12px">Type</div>
+  <div style="font:300 64px Saira;font-feature-settings:'tnum'" dir="ltr">8,785,200 <span style="font:400 22px Readex;color:#8A92A0">IQD</span></div>
+  <div style="font:400 14px Readex;color:#8A92A0">Saira, tabular figures: every amount, chart scale and keypad.</div>
+  <div style="font:600 30px Readex;margin-top:22px" dir="rtl">السيولة المتاحة الآن</div>
+  <div style="font:400 17px/1.8 Readex;color:#A4AAB6" dir="rtl">لا يشمل 2,677,500 د.ع لك ولم تستلمه بعد.</div>
+  <div style="font:400 14px Readex;color:#8A92A0">Readex Pro: Arabic and Latin words from one family (SIL OFL).</div></div>
+ <div style="flex:1"><div style="font:500 22px Readex;margin-bottom:12px">Rules</div>
+  <ul style="font:400 15px/1.9 Readex;color:#A4AAB6;padding-inline-start:18px">
+   <li>Gold is never data. It marks the present and the user's own action.</li>
+   <li>Anything not yet real is blue and dotted or dashed, never solid.</li>
+   <li>Numbers are never set on curves or on liquid; always on a plate, with their currency.</li>
+   <li>Time follows reading direction: in Arabic the past is on the right.</li>
+   <li>Still until money moves: no idle animation, no particles on screens you read.</li>
+   <li>Signed figures are isolated left-to-right; Western digits by default, ٠–٩ by choice.</li></ul></div>
+</div></div></body></html>'''
+
+
+def build():
+    return {
+        "00-brand": board(),
+        "00-splash": page([(splash("ar"), "ar", "شاشة البدء"), (splash("en"), "en", "Splash (English)")], "Splash: the mark, the name, one line of trust."),
+    }
