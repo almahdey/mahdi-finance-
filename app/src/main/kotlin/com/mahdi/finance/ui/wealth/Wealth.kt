@@ -198,7 +198,8 @@ fun WealthScreen(vm: MainViewModel, nav: NavHostController, quick: (QuickRequest
                             }
                         }.joinToString(if (isAr()) "، " else ", ")
                         ListRow(
-                            ui.plainName(a, isAr()),
+                            // An investment is named by what it is ("Bitcoin"), not by its ledger account.
+                            asset?.name?.takeIf { it.isNotBlank() } ?: ui.plainName(a, isAr()),
                             icon = if (h.kind == Kind.PROPERTY) Visuals.wealthIcon(fixedKind) else Visuals.accountIcon(a),
                             subtitle = sub,
                             onClick = { if (h.kind == Kind.PROPERTY) kindFor = a else nav.navigate(Routes.account(a.id)) },

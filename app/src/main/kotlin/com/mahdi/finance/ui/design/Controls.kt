@@ -234,8 +234,9 @@ fun ListRow(
             Spacer(Modifier.width(14.dp))
         }
         Column(Modifier.weight(1f)) {
-            Text(title, style = MfType.body, color = Mf.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (subtitle != null) Text(subtitle, style = MfType.caption, color = Mf.textTertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Two lines before an ellipsis: names (employers, people) carry the meaning of the row.
+            Text(title, style = MfType.body, color = Mf.textPrimary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (subtitle != null) Text(subtitle, style = MfType.caption, color = Mf.textTertiary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         Spacer(Modifier.width(10.dp))
         trailing()

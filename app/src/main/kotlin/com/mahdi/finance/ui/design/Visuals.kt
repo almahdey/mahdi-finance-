@@ -114,6 +114,8 @@ object Visuals {
     fun accountName(a: AccountEntity, person: String?, arabic: Boolean): String {
         val p = person?.let { Fmt.FSI + it + Fmt.PDI }
         val stored = if (arabic) a.nameAr else a.nameEn
+        // "Digital Asset — BTC" → "BTC": the holding, not the ledger heading above it.
+        if (a.subtype == "INVESTMENT" || a.subtype == "DIGITAL_ASSET") return stored.substringAfter(" — ", stored)
         if (p == null) return stored
         return when (a.subtype) {
             "RECEIVABLE_EMPLOYMENT" -> if (arabic) "أجور لم تستلمها من $p" else "Unpaid wages from $p"

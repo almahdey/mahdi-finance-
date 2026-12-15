@@ -236,15 +236,21 @@ private fun SearchField(text: String, onText: (String) -> Unit) {
 
 @Composable
 private fun DayHeader(date: LocalDate, today: LocalDate, faces: List<TxnFace>, ui: LedgerUi, hide: Boolean) {
-    // The day's net counts only what was earned and spent, in book currency when every line is.
+    // Earned and spent side by side, never netted: "+43,000" on a day when cash fell reads wrong.
+    // Moves between your own accounts count as neither. Book currency only when every line is.
     val same = faces.all { it.unit.code == ui.book.code }
-    var net = 0L
-    if (same) faces.forEach { f -> if (f.tone != TxnFace.Tone.MOVE) net = Money.add(net, f.amountMinor) }
+    var earned = 0L
+    var spent = 0L
+    if (same) faces.forEach { f ->
+        if (f.tone != TxnFace.Tone.MOVE) {
+            if (f.amountMinor > 0) earned = Money.add(earned, f.amountMinor) else spent = Money.add(spent, -f.amountMinor)
+        }
+    }
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(Dates.heading(date, today), style = MfType.caption, color = Mf.textTertiary, modifier = Modifier.weight(1f))
-        if (same && faces.any { it.tone != TxnFace.Tone.MOVE }) {
-            MoneyText(net, ui.book, MfType.caption, masked = hide, signed = true, color = Mf.textTertiary, currencyColor = Mf.textTertiary)
-        }
+        if (earned > 0) MoneyText(earned, ui.book, MfType.caption, masked = hide, signed = true, color = Mf.textTertiary, currencyColor = Mf.textTertiary)
+        if (earned > 0 && spent > 0) Spacer(Modifier.width(12.dp))
+        if (spent > 0) MoneyText(-spent, ui.book, MfType.caption, masked = hide, signed = true, color = Mf.textTertiary, currencyColor = Mf.textTertiary)
     }
 }
 
